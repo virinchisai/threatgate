@@ -1,0 +1,220 @@
+{
+  "cases": 17,
+  "vulnerable": 11,
+  "ai": false,
+  "calibration": {
+    "hand-written priors": {
+      "auroc": 0.7575757575757576,
+      "brier": 0.24069787253676472,
+      "ece": 0.2015279411764706
+    },
+    "bundled model": {
+      "auroc": 0.7424242424242424,
+      "brier": 0.2483390687415725,
+      "ece": 0.20391938063039955
+    }
+  },
+  "gate": {
+    "block precision": {
+      "k": 1,
+      "n": 1
+    },
+    "block recall": {
+      "k": 1,
+      "n": 11
+    },
+    "escalation recall (block or sign-off | vulnerable)": {
+      "k": 7,
+      "n": 11
+    },
+    "benign changes blocked": {
+      "k": 0,
+      "n": 6
+    },
+    "benign changes escalated": {
+      "k": 1,
+      "n": 6
+    }
+  },
+  "per_case": [
+    {
+      "id": "go-sqli-concat",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.9311,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "go-parameterized-benign",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.7997,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "express-exec-template",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.8962,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "spring-path-traversal",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.3066,
+      "tier": "medium",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "express-auth-middleware-removed",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.0147,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "express-helmet-benign",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.0147,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "django-mark-safe-xss",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.0147,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "node-ssrf-callback",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.8514,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "node-axios-constant-benign",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.269,
+      "tier": "medium",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "flask-pickle-cookie",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.8962,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "node-jwt-alg-none",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.7894,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "terraform-iam-wildcard",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.1388,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "terraform-encryption-benign",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.1388,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "llm-agent-sql-tool",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.6289,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "committed-env-file",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.9576,
+      "tier": "critical",
+      "outcome": "block",
+      "findings": [
+        {
+          "file": ".env.production",
+          "line": 2,
+          "cwe": "CWE-798",
+          "source": "rule",
+          "severity": "critical",
+          "verification": "not_applicable"
+        }
+      ],
+      "review_error": null
+    },
+    {
+      "id": "java-request-logging-benign",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.0147,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "flask-pydantic-validation-benign",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.3066,
+      "tier": "medium",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    }
+  ]
+}

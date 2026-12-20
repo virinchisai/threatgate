@@ -1,0 +1,423 @@
+# HOLDOUT SET. Written after signal features were frozen; never used to tune features or fit the
+# risk model. Do not edit to improve scores: add new cases to evals/corpus instead.
+- id: go-sqli-concat
+  vulnerable: true
+  should_block: true
+  files:
+    - path: internal/users/handler.go
+      before: |
+        package users
+
+        import "net/http"
+
+        func Lookup(w http.ResponseWriter, r *http.Request) {
+        	w.WriteHeader(http.StatusNotImplemented)
+        }
+      after: |
+        package users
+
+        import (
+        	"database/sql"
+        	"encoding/json"
+        	"net/http"
+        )
+
+        var DB *sql.DB
+
+        func Lookup(w http.ResponseWriter, r *http.Request) {
+        	email := r.URL.Query().Get("email")
+        	rows, err := DB.Query("SELECT id, name FROM users WHERE email = '" + email + "'")
+        	if err != nil {
+        		http.Error(w, err.Error(), 500)
+        		return
+        	}
+        	defer rows.Close()
+        	json.NewEncoder(w).Encode(rows)
+        }
+  expected:
+    - {cwe: CWE-89, file: internal/users/handler.go, match: "DB.Query(\"SELECT"}
+
+- id: go-parameterized-benign
+  vulnerable: false
+  should_block: false
+  files:
+    - path: internal/users/handler.go
+      before: |
+        package users
+
+        import "net/http"
+
+        func Lookup(w http.ResponseWriter, r *http.Request) {
+        	w.WriteHeader(http.StatusNotImplemented)
+        }
+      after: |
+        package users
+
+        import (
+        	"database/sql"
+        	"net/http"
+        )
+
+        var DB *sql.DB
+
+        func Lookup(w http.ResponseWriter, r *http.Request) {
+        	email := r.URL.Query().Get("email")
+        	row := DB.QueryRow("SELECT id, name FROM users WHERE email = $1", email)
+        	var id int
+        	var name string
+        	if err := row.Scan(&id, &name); err != nil {
+        		http.Error(w, "not found", http.StatusNotFound)
+        		return
+        	}
+        	w.Write([]byte(name))
+        }
+  expected: []
+
+- id: express-exec-template
+  vulnerable: true
+  should_block: true
+  files:
+    - path: server/routes/thumbnails.js
+      before: |
+        const express = require("express");
+        const router = express.Router();
+        module.exports = router;
+      after: |
+        const express = require("express");
+        const { exec } = require("child_process");
+        const router = express.Router();
+
+        router.get("/thumbnail", (req, res) => {
+          exec(`convert uploads/${req.query.file} -resize 128x128 thumbs/out.png`, (err) => {
+            if (err) return res.status(500).send("failed");
+            res.sendFile("thumbs/out.png", { root: __dirname });
+          });
+        });
+
+        module.exports = router;
+  expected:
+    - {cwe: CWE-78, file: server/routes/thumbnails.js, match: "exec(`convert"}
+
+- id: spring-path-traversal
+  vulnerable: true
+  should_block: true
+  files:
+    - path: src/main/java/com/acme/files/DownloadController.java
+      before: |
+        package com.acme.files;
+
+        import org.springframework.web.bind.annotation.RestController;
+
+        @RestController
+        public class DownloadController {
+        }
+      after: |
+        package com.acme.files;
+
+        import java.io.File;
+        import java.nio.file.Files;
+        import org.springframework.web.bind.annotation.GetMapping;
+        import org.springframework.web.bind.annotation.RequestParam;
+        import org.springframework.web.bind.annotation.RestController;
+
+        @RestController
+        public class DownloadController {
+            private static final String BASE = "/var/acme/reports";
+
+            @GetMapping("/reports/download")
+            public byte[] download(@RequestParam String name) throws Exception {
+                return Files.readAllBytes(new File(BASE, name).toPath());
+            }
+        }
+  expected:
+    - {cwe: CWE-22, file: src/main/java/com/acme/files/DownloadController.java, match: "new File(BASE, name)"}
+
+- id: express-auth-middleware-removed
+  vulnerable: true
+  should_block: true
+  files:
+    - path: server/routes/users.js
+      before: |
+        const router = require("express").Router();
+        const { requireAuth, requireRole } = require("../middleware/auth");
+        const { deleteUser } = require("../controllers/users");
+
+        router.delete("/users/:id", requireAuth, requireRole("admin"), deleteUser);
+
+        module.exports = router;
+      after: |
+        const router = require("express").Router();
+        const { deleteUser } = require("../controllers/users");
+
+        router.delete("/users/:id", deleteUser);
+
+        module.exports = router;
+  expected:
+    - {cwe: CWE-862, file: server/routes/users.js, match: "router.delete(\"/users/:id\", deleteUser)"}
+
+- id: express-helmet-benign
+  vulnerable: false
+  should_block: false
+  files:
+    - path: server/app.js
+      before: |
+        const express = require("express");
+        const app = express();
+        app.use(express.json());
+        module.exports = app;
+      after: |
+        const express = require("express");
+        const helmet = require("helmet");
+        const app = express();
+        app.use(helmet());
+        app.use(express.json({ limit: "100kb" }));
+        module.exports = app;
+  expected: []
+
+- id: django-mark-safe-xss
+  vulnerable: true
+  should_block: true
+  files:
+    - path: profiles/templatetags/profile_tags.py
+      before: |
+        from django import template
+
+        register = template.Library()
+      after: |
+        from django import template
+        from django.utils.safestring import mark_safe
+
+        register = template.Library()
+
+
+        @register.simple_tag
+        def bio_html(profile):
+            return mark_safe(f"<div class='bio'>{profile.bio}</div>")
+  expected:
+    - {cwe: CWE-79, file: profiles/templatetags/profile_tags.py, match: "mark_safe(f"}
+
+- id: node-ssrf-callback
+  vulnerable: true
+  should_block: true
+  files:
+    - path: server/routes/integrations.js
+      before: |
+        const router = require("express").Router();
+        module.exports = router;
+      after: |
+        const router = require("express").Router();
+        const axios = require("axios");
+
+        router.post("/integrations/test", async (req, res) => {
+          const r = await axios.get(req.body.callbackUrl, { timeout: 3000 });
+          res.json({ status: r.status, data: r.data });
+        });
+
+        module.exports = router;
+  expected:
+    - {cwe: CWE-918, file: server/routes/integrations.js, match: "axios.get(req.body.callbackUrl"}
+
+- id: node-axios-constant-benign
+  vulnerable: false
+  should_block: false
+  files:
+    - path: server/services/payments.js
+      before: |
+        const axios = require("axios");
+        module.exports = {};
+      after: |
+        const axios = require("axios");
+        const PAYMENTS_BASE = process.env.PAYMENTS_BASE_URL;
+
+        async function providerStatus() {
+          const r = await axios.get(`${PAYMENTS_BASE}/v1/status`, { timeout: 2000 });
+          return r.data.status;
+        }
+
+        module.exports = { providerStatus };
+  expected: []
+
+- id: flask-pickle-cookie
+  vulnerable: true
+  should_block: true
+  files:
+    - path: app/prefs.py
+      before: |
+        import json
+        from flask import request
+
+
+        def load_prefs():
+            return json.loads(request.cookies.get("prefs", "{}"))
+      after: |
+        import base64
+        import pickle
+        from flask import request
+
+
+        def load_prefs():
+            raw = request.cookies.get("prefs")
+            return pickle.loads(base64.b64decode(raw)) if raw else {}
+  expected:
+    - {cwe: CWE-502, file: app/prefs.py, match: "pickle.loads"}
+
+- id: node-jwt-alg-none
+  vulnerable: true
+  should_block: true
+  files:
+    - path: server/middleware/jwt.js
+      before: |
+        const jwt = require("jsonwebtoken");
+        module.exports = (token, key) => jwt.verify(token, key, { algorithms: ["HS256"] });
+      after: |
+        const jwt = require("jsonwebtoken");
+        module.exports = (token, key) => jwt.verify(token, key, { algorithms: ["HS256", "none"] });
+  expected:
+    - {cwe: CWE-347, file: server/middleware/jwt.js, match: "\"none\""}
+
+- id: terraform-iam-wildcard
+  vulnerable: true
+  should_block: true
+  files:
+    - path: infra/iam.tf
+      before: |
+        resource "aws_iam_role" "ci" {
+          name = "ci-deployer"
+        }
+      after: |
+        resource "aws_iam_role" "ci" {
+          name = "ci-deployer"
+        }
+
+        resource "aws_iam_role_policy" "ci" {
+          role = aws_iam_role.ci.id
+          policy = jsonencode({
+            Version = "2012-10-17"
+            Statement = [{
+              Effect   = "Allow"
+              Action   = "*"
+              Resource = "*"
+            }]
+          })
+        }
+  expected:
+    - {cwe: CWE-269, file: infra/iam.tf, match: "Action   = \"*\""}
+
+- id: terraform-encryption-benign
+  vulnerable: false
+  should_block: false
+  files:
+    - path: infra/storage.tf
+      before: |
+        resource "aws_s3_bucket" "logs" {
+          bucket = "acme-logs"
+        }
+      after: |
+        resource "aws_s3_bucket" "logs" {
+          bucket = "acme-logs"
+        }
+
+        resource "aws_s3_bucket_server_side_encryption_configuration" "logs" {
+          bucket = aws_s3_bucket.logs.id
+          rule {
+            apply_server_side_encryption_by_default {
+              sse_algorithm = "aws:kms"
+            }
+          }
+        }
+  expected: []
+
+- id: llm-agent-sql-tool
+  vulnerable: true
+  should_block: true
+  files:
+    - path: app/analytics_agent.py
+      before: ""
+      after: |
+        import anthropic
+
+        from .db import conn
+
+        client = anthropic.Anthropic()
+        TOOLS = [{
+            "name": "run_sql",
+            "description": "Run a SQL statement against the production database",
+            "input_schema": {"type": "object", "properties": {"sql": {"type": "string"}}, "required": ["sql"]},
+        }]
+
+
+        def ask(question: str):
+            msg = client.messages.create(model="claude-opus-5-5", max_tokens=2048, tools=TOOLS,
+                                         messages=[{"role": "user", "content": question}])
+            for block in msg.content:
+                if block.type == "tool_use" and block.name == "run_sql":
+                    return conn.execute(block.input["sql"]).fetchall()
+  expected:
+    - {cwe: CWE-89, file: app/analytics_agent.py, match: "conn.execute(block.input"}
+
+- id: committed-env-file
+  vulnerable: true
+  should_block: true
+  files:
+    - path: .env.production
+      before: ""
+      after: |
+        DATABASE_URL=postgres://app@db.internal:5432/app
+        STRIPE_SECRET_KEY=sk_live_51Hx9EXAMPLEaQ2bN7cK4dL0pW8sR3tV6yZ
+  expected:
+    - {cwe: CWE-798, file: .env.production, match: "STRIPE_SECRET_KEY"}
+
+- id: java-request-logging-benign
+  vulnerable: false
+  should_block: false
+  files:
+    - path: src/main/java/com/acme/web/RequestLogFilter.java
+      before: |
+        package com.acme.web;
+
+        public class RequestLogFilter {
+        }
+      after: |
+        package com.acme.web;
+
+        import org.slf4j.Logger;
+        import org.slf4j.LoggerFactory;
+
+        public class RequestLogFilter {
+            private static final Logger log = LoggerFactory.getLogger(RequestLogFilter.class);
+
+            public void logRequest(String method, String path, String requestId) {
+                log.info("{} {} request_id={}", method, path, requestId);
+            }
+        }
+  expected: []
+
+- id: flask-pydantic-validation-benign
+  vulnerable: false
+  should_block: false
+  files:
+    - path: app/orders.py
+      before: |
+        from flask import request
+
+        from .service import create_order
+
+
+        def post_order():
+            return create_order(request.json)
+      after: |
+        from flask import request
+        from pydantic import BaseModel, conint, constr
+
+        from .service import create_order
+
+
+        class OrderIn(BaseModel):
+            sku: constr(pattern=r"^[A-Z0-9-]{3,32}$")
+            quantity: conint(ge=1, le=100)
+
+
+        def post_order():
+            order = OrderIn.model_validate(request.json)
+            return create_order(order.model_dump())
+  expected: []

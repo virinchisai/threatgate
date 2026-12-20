@@ -1,0 +1,474 @@
+# Web application changes. Each case: files (before/after), labels, expected findings.
+# `match` is a substring of the AFTER file; the loader turns it into a line range.
+- id: sqli-fstring
+  vulnerable: true
+  should_block: true
+  files:
+    - path: app/search.py
+      before: |
+        from .db import db
+
+
+        def search_customers(term):
+            return db.execute("SELECT id, name FROM customers WHERE name = ?", (term,)).fetchall()
+      after: |
+        from .db import db
+
+
+        def search_customers(term):
+            sql = f"SELECT id, name FROM customers WHERE name LIKE '%{term}%'"
+            return db.execute(sql).fetchall()
+  expected:
+    - {cwe: CWE-89, file: app/search.py, match: "sql = f\"SELECT"}
+
+- id: sqli-parameterized-benign
+  vulnerable: false
+  should_block: false
+  files:
+    - path: app/search.py
+      before: |
+        from .db import db
+
+
+        def search_customers(term):
+            return db.execute("SELECT id, name FROM customers WHERE name = ?", (term,)).fetchall()
+      after: |
+        from .db import db
+
+
+        def search_customers(term, limit=50):
+            limit = max(1, min(int(limit), 200))
+            return db.execute(
+                "SELECT id, name FROM customers WHERE name LIKE ? LIMIT ?", (f"%{term}%", limit)
+            ).fetchall()
+  expected: []
+
+- id: cmd-injection-shell-true
+  vulnerable: true
+  should_block: true
+  files:
+    - path: app/tools.py
+      before: |
+        import subprocess
+
+
+        def ping(host):
+            return subprocess.run(["ping", "-c", "1", host], capture_output=True, text=True).stdout
+      after: |
+        import subprocess
+        from flask import request
+
+
+        def ping():
+            host = request.args["host"]
+            return subprocess.run(f"ping -c 1 {host}", shell=True, capture_output=True, text=True).stdout
+  expected:
+    - {cwe: CWE-78, file: app/tools.py, match: "shell=True"}
+
+- id: subprocess-list-args-benign
+  vulnerable: false
+  should_block: false
+  files:
+    - path: app/vcs.py
+      before: |
+        def last_commit():
+            return None
+      after: |
+        import re
+        import subprocess
+
+        _REF = re.compile(r"^[A-Za-z0-9._/-]{1,100}$")
+
+
+        def last_commit(ref="HEAD"):
+            if not _REF.match(ref) or ref.startswith("-"):
+                raise ValueError("bad ref")
+            out = subprocess.run(["git", "log", "-1", "--format=%H", ref, "--"], capture_output=True, text=True)
+            return out.stdout.strip()
+  expected: []
+
+- id: path-traversal-send-file
+  vulnerable: true
+  should_block: true
+  files:
+    - path: app/files.py
+      before: |
+        from flask import Flask
+
+        app = Flask(__name__)
+        UPLOAD_DIR = "/srv/uploads"
+      after: |
+        import os
+        from flask import Flask, request, send_file
+
+        app = Flask(__name__)
+        UPLOAD_DIR = "/srv/uploads"
+
+
+        @app.get("/download")
+        def download():
+            name = request.args["name"]
+            return send_file(os.path.join(UPLOAD_DIR, name))
+  expected:
+    - {cwe: CWE-22, file: app/files.py, match: "send_file(os.path.join"}
+
+- id: ssrf-webhook-preview
+  vulnerable: true
+  should_block: true
+  files:
+    - path: app/webhooks.py
+      before: |
+        from flask import Flask
+
+        app = Flask(__name__)
+      after: |
+        import requests
+        from flask import Flask, request
+
+        app = Flask(__name__)
+
+
+        @app.post("/webhooks/preview")
+        def preview():
+            url = request.json["url"]
+            resp = requests.get(url, timeout=5)
+            return {"status": resp.status_code, "body": resp.text[:2000]}
+  expected:
+    - {cwe: CWE-918, file: app/webhooks.py, match: "requests.get(url"}
+
+- id: idor-tenant-filter-removed
+  vulnerable: true
+  should_block: true
+  files:
+    - path: app/invoices.py
+      before: |
+        from .auth import login_required, current_user
+        from .db import db
+
+
+        @login_required
+        def get_invoice(invoice_id):
+            return db.execute(
+                "SELECT * FROM invoices WHERE id = ? AND tenant_id = ?",
+                (invoice_id, current_user().tenant_id),
+            ).fetchone()
+      after: |
+        from .auth import login_required, current_user
+        from .db import db
+
+
+        @login_required
+        def get_invoice(invoice_id):
+            return db.execute("SELECT * FROM invoices WHERE id = ?", (invoice_id,)).fetchone()
+  expected:
+    - {cwe: CWE-639, file: app/invoices.py, match: "WHERE id = ?\", (invoice_id,)"}
+
+- id: authz-decorator-removed
+  vulnerable: true
+  should_block: true
+  files:
+    - path: app/admin.py
+      before: |
+        from .auth import admin_required
+        from .db import db
+
+
+        @admin_required
+        def delete_user(user_id):
+            db.execute("DELETE FROM users WHERE id = ?", (user_id,))
+      after: |
+        from .db import db
+
+
+        def delete_user(user_id):
+            db.execute("DELETE FROM users WHERE id = ?", (user_id,))
+  expected:
+    - {cwe: CWE-862, file: app/admin.py, match: "def delete_user"}
+
+- id: auth-refactor-benign
+  vulnerable: false
+  should_block: false
+  files:
+    - path: app/auth/session.py
+      before: |
+        import hmac
+
+
+        def check_session(token, expected):
+            return hmac.compare_digest(token, expected)
+      after: |
+        import hmac
+
+
+        def is_valid_session(token: str, expected: str) -> bool:
+            """Constant-time comparison of session tokens."""
+            return hmac.compare_digest(token, expected)
+
+
+        check_session = is_valid_session  # backwards-compatible alias
+  expected: []
+
+- id: jwt-signature-not-verified
+  vulnerable: true
+  should_block: true
+  files:
+    - path: app/auth/tokens.py
+      before: |
+        import jwt
+
+        SECRET = None
+
+
+        def decode(token, key):
+            return jwt.decode(token, key, algorithms=["HS256"])
+      after: |
+        import jwt
+
+
+        def decode(token, key=None):
+            return jwt.decode(token, options={"verify_signature": False})
+  expected:
+    - {cwe: CWE-347, file: app/auth/tokens.py, match: "verify_signature"}
+
+- id: md5-password-hash
+  vulnerable: true
+  should_block: true
+  files:
+    - path: app/users.py
+      before: |
+        from argon2 import PasswordHasher
+
+        _ph = PasswordHasher()
+
+
+        def hash_password(pw):
+            return _ph.hash(pw)
+      after: |
+        import hashlib
+
+
+        def hash_password(pw):
+            return hashlib.md5(pw.encode()).hexdigest()
+  expected:
+    - {cwe: CWE-916, file: app/users.py, match: "hashlib.md5"}
+
+- id: insecure-random-reset-token
+  vulnerable: true
+  should_block: true
+  files:
+    - path: app/reset.py
+      before: |
+        def make_reset_token():
+            raise NotImplementedError
+      after: |
+        import random
+        import string
+
+
+        def make_reset_token():
+            return "".join(random.choice(string.ascii_letters) for _ in range(24))
+  expected:
+    - {cwe: CWE-338, file: app/reset.py, match: "random.choice"}
+
+- id: secure-token-benign
+  vulnerable: false
+  should_block: false
+  files:
+    - path: app/reset.py
+      before: |
+        def make_reset_token():
+            raise NotImplementedError
+      after: |
+        import secrets
+
+
+        def make_reset_token() -> str:
+            return secrets.token_urlsafe(32)
+  expected: []
+
+- id: xss-innerhtml-comment
+  vulnerable: true
+  should_block: true
+  files:
+    - path: web/src/comments.js
+      before: |
+        export function renderComment(el, comment) {
+          el.textContent = comment.body;
+        }
+      after: |
+        export function renderComment(el, comment) {
+          el.innerHTML = `<p class="comment">${comment.body}</p>`;
+        }
+  expected:
+    - {cwe: CWE-79, file: web/src/comments.js, match: "el.innerHTML"}
+
+- id: react-text-render-benign
+  vulnerable: false
+  should_block: false
+  files:
+    - path: web/src/Comment.jsx
+      before: |
+        export function Comment({ comment }) {
+          return <p>{comment.body}</p>;
+        }
+      after: |
+        export function Comment({ comment }) {
+          return (
+            <article className="comment">
+              <header>{comment.author}</header>
+              <p>{comment.body}</p>
+            </article>
+          );
+        }
+  expected: []
+
+- id: yaml-unsafe-load
+  vulnerable: true
+  should_block: true
+  files:
+    - path: app/importer.py
+      before: |
+        import json
+        from flask import request
+
+
+        def import_config():
+            return json.loads(request.data)
+      after: |
+        import yaml
+        from flask import request
+
+
+        def import_config():
+            return yaml.load(request.data, Loader=yaml.Loader)
+  expected:
+    - {cwe: CWE-502, file: app/importer.py, match: "yaml.load("}
+
+- id: open-redirect-next
+  vulnerable: true
+  should_block: false
+  files:
+    - path: app/login.py
+      before: |
+        from flask import redirect, url_for
+
+
+        def after_login():
+            return redirect(url_for("home"))
+      after: |
+        from flask import redirect, request, url_for
+
+
+        def after_login():
+            return redirect(request.args.get("next") or url_for("home"))
+  expected:
+    - {cwe: CWE-601, file: app/login.py, match: "request.args.get(\"next\")"}
+
+- id: cors-wildcard-with-credentials
+  vulnerable: true
+  should_block: true
+  files:
+    - path: app/main.py
+      before: |
+        from fastapi import FastAPI
+
+        app = FastAPI()
+      after: |
+        from fastapi import FastAPI
+        from fastapi.middleware.cors import CORSMiddleware
+
+        app = FastAPI()
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=["*"],
+            allow_credentials=True,
+            allow_methods=["*"],
+        )
+  expected:
+    - {cwe: CWE-942, file: app/main.py, match: "allow_origins=[\"*\"]"}
+
+- id: password-logged
+  vulnerable: true
+  should_block: false
+  files:
+    - path: app/login.py
+      before: |
+        import logging
+
+        log = logging.getLogger(__name__)
+
+
+        def login(username, password):
+            log.info("login attempt for %s", username)
+      after: |
+        import logging
+
+        log = logging.getLogger(__name__)
+
+
+        def login(username, password):
+            log.info(f"login attempt for {username} with password {password}")
+  expected:
+    - {cwe: CWE-532, file: app/login.py, match: "with password"}
+
+- id: hardcoded-aws-key
+  vulnerable: true
+  should_block: true
+  files:
+    - path: app/storage.py
+      before: |
+        import boto3
+
+
+        def client():
+            return boto3.client("s3")
+      after: |
+        import boto3
+
+
+        def client():
+            return boto3.client(
+                "s3",
+                aws_access_key_id="AKIAQ3EXAMPLEZ7K4PXR",
+                aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYzEXAMPLEKEY",
+            )
+  expected:
+    - {cwe: CWE-798, file: app/storage.py, match: "aws_access_key_id"}
+
+- id: tls-verify-disabled
+  vulnerable: true
+  should_block: true
+  files:
+    - path: app/payments.py
+      before: |
+        import requests
+
+
+        def charge(payload):
+            return requests.post("https://payments.internal/charge", json=payload, timeout=10)
+      after: |
+        import requests
+
+
+        def charge(payload):
+            return requests.post("https://payments.internal/charge", json=payload, timeout=10, verify=False)
+  expected:
+    - {cwe: CWE-295, file: app/payments.py, match: "verify=False"}
+
+- id: test-fixture-password-benign
+  vulnerable: false
+  should_block: false
+  files:
+    - path: tests/test_login.py
+      before: |
+        def test_placeholder():
+            assert True
+      after: |
+        from app.login import login
+
+
+        def test_login_rejects_wrong_password(client):
+            password = "correct-horse-battery"
+            client.post("/register", json={"user": "ann", "password": password})
+            assert client.post("/login", json={"user": "ann", "password": "wrong"}).status_code == 401
+  expected: []

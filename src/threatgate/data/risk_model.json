@@ -1,0 +1,36 @@
+{
+  "params": {
+    "ai-surface": 0.2752,
+    "authn-authz": 0.3245,
+    "ci-cd": 0.1819,
+    "control-removed": 0.6836,
+    "crypto": 0.1801,
+    "dependencies": 0.0857,
+    "iac": 0.126,
+    "iac-risky": 0.6305,
+    "injection-sink": 0.482,
+    "large-change": 0.15,
+    "leak": 0.0147,
+    "llm-tools-or-untrusted-context": 0.4804,
+    "migration": 0.0686,
+    "network-exposure": 0.2581,
+    "permissive-config": 0.6241,
+    "rule:curl-pipe-shell": 0.5572,
+    "rule:gha-pull-request-target": 0.6433,
+    "rule:gha-unpinned-action": 0.2,
+    "rule:reviewer-injection": 0.6043,
+    "rule:secret": 0.957,
+    "rule:tls-verify-disabled": 0.8657,
+    "sensitive-data": 0.3444,
+    "source-to-sink": 0.7111,
+    "sql-string-building": 0.6561,
+    "untrusted-input": 0.2963,
+    "weak-crypto": 0.6892
+  },
+  "thresholds": [
+    0.15,
+    0.4,
+    0.7
+  ],
+  "provenance": "MAP fit on 40 labelled changes (25 relevant), Beta prior strength 6.0"
+}

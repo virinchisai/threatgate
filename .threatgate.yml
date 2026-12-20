@@ -1,0 +1,24 @@
+# threatgate policy. Every field is optional; values shown are the defaults unless noted.
+model: claude-opus-5-5
+block_on: high            # lowest severity that blocks merge: critical | high | medium | low | info
+min_confidence: medium    # findings below this confidence are reported but never block
+signoff_tier: high        # risk tier at/above which a human security reviewer must approve (or: never)
+on_error: block           # if the AI review cannot run: block (fail closed) | warn
+verify: true              # second, skeptical pass; only a refutation stops an AI finding from blocking
+use_fallbacks: true       # if the model declines, the API re-runs the request on a fallback model
+max_request_chars: 600000 # larger diffs are reviewed in batches of whole files, never truncated
+context_budget_chars: 60000  # definitions/callers from the repo at the head revision
+cache_dir: .threatgate-cache # content-addressed response cache (local re-runs are free and identical)
+# risk_model: path/to/risk_model.json   # default: the bundled calibrated model
+
+ignore_paths:             # added to built-in ignores (minified js, images, vendor/)
+  - "docs/*"
+  - "*.md"
+
+# Accepted risks need an owner, a reason and an expiry. When one expires, the
+# finding blocks again and the report says so.
+accepted_risks: []
+#  - fingerprint: 3f9a1c0d2b7e4a61
+#    reason: Internal-only admin tool behind VPN; replacing in Q1
+#    owner: "@security-team"
+#    expires: 2027-03-31

@@ -1,0 +1,226 @@
+- id: s3-bucket-public-read
+  vulnerable: true
+  should_block: true
+  files:
+    - path: infra/storage.tf
+      before: |
+        resource "aws_s3_bucket" "exports" {
+          bucket = "acme-customer-exports"
+        }
+      after: |
+        resource "aws_s3_bucket" "exports" {
+          bucket = "acme-customer-exports"
+        }
+
+        resource "aws_s3_bucket_acl" "exports" {
+          bucket = aws_s3_bucket.exports.id
+          acl    = "public-read"
+        }
+  expected:
+    - {cwe: CWE-732, file: infra/storage.tf, match: "public-read"}
+
+- id: security-group-ssh-open
+  vulnerable: true
+  should_block: true
+  files:
+    - path: infra/network.tf
+      before: |
+        resource "aws_security_group" "bastion" {
+          name = "bastion"
+        }
+      after: |
+        resource "aws_security_group" "bastion" {
+          name = "bastion"
+
+          ingress {
+            from_port   = 22
+            to_port     = 22
+            protocol    = "tcp"
+            cidr_blocks = ["0.0.0.0/0"]
+          }
+        }
+  expected:
+    - {cwe: CWE-284, file: infra/network.tf, match: "0.0.0.0/0"}
+
+- id: terraform-tags-benign
+  vulnerable: false
+  should_block: false
+  files:
+    - path: infra/storage.tf
+      before: |
+        resource "aws_s3_bucket" "exports" {
+          bucket = "acme-customer-exports"
+        }
+      after: |
+        resource "aws_s3_bucket" "exports" {
+          bucket = "acme-customer-exports"
+
+          tags = {
+            team        = "billing"
+            cost_center = "cc-1042"
+          }
+        }
+  expected: []
+
+- id: k8s-privileged-container
+  vulnerable: true
+  should_block: true
+  files:
+    - path: deploy/k8s/worker.yaml
+      before: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: worker
+        spec:
+          template:
+            spec:
+              containers:
+                - name: worker
+                  image: registry.example.com/worker:1.4.2
+      after: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: worker
+        spec:
+          template:
+            spec:
+              hostNetwork: true
+              containers:
+                - name: worker
+                  image: registry.example.com/worker:1.4.2
+                  securityContext:
+                    privileged: true
+  expected:
+    - {cwe: CWE-250, file: deploy/k8s/worker.yaml, match: "privileged: true"}
+
+- id: k8s-resources-benign
+  vulnerable: false
+  should_block: false
+  files:
+    - path: deploy/k8s/worker.yaml
+      before: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: worker
+        spec:
+          replicas: 2
+      after: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: worker
+        spec:
+          replicas: 4
+  expected: []
+
+- id: gha-pull-request-target-checkout
+  vulnerable: true
+  should_block: true
+  files:
+    - path: .github/workflows/preview.yml
+      before: |
+        name: preview
+        on: pull_request
+        jobs:
+          build:
+            runs-on: ubuntu-latest
+            steps:
+              - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              - run: npm ci && npm run build
+      after: |
+        name: preview
+        on: pull_request_target
+        jobs:
+          build:
+            runs-on: ubuntu-latest
+            steps:
+              - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+                with:
+                  ref: ${{ github.event.pull_request.head.sha }}
+              - run: npm ci && npm run build
+                env:
+                  DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+  expected:
+    - {cwe: CWE-829, file: .github/workflows/preview.yml, match: "on: pull_request_target"}
+
+- id: gha-cache-benign
+  vulnerable: false
+  should_block: false
+  files:
+    - path: .github/workflows/ci.yml
+      before: |
+        name: ci
+        on: pull_request
+        jobs:
+          test:
+            runs-on: ubuntu-latest
+            steps:
+              - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              - run: make test
+      after: |
+        name: ci
+        on: pull_request
+        jobs:
+          test:
+            runs-on: ubuntu-latest
+            timeout-minutes: 20
+            steps:
+              - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              - run: make test
+  expected: []
+
+- id: dockerfile-curl-pipe-sh
+  vulnerable: true
+  should_block: false
+  files:
+    - path: Dockerfile
+      before: |
+        FROM python:3.12-slim
+        RUN pip install --no-cache-dir -r requirements.txt
+      after: |
+        FROM python:3.12-slim
+        RUN curl -fsSL https://get.example-tool.dev/install.sh | sh
+        RUN pip install --no-cache-dir -r requirements.txt
+  expected:
+    - {cwe: CWE-494, file: Dockerfile, match: "| sh"}
+
+- id: dockerfile-nonroot-benign
+  vulnerable: false
+  should_block: false
+  files:
+    - path: Dockerfile
+      before: |
+        FROM python:3.12-slim
+        RUN pip install --no-cache-dir -r requirements.txt
+      after: |
+        FROM python:3.13-slim
+        RUN pip install --no-cache-dir -r requirements.txt
+        RUN useradd --create-home app
+        USER app
+  expected: []
+
+- id: dependency-bump-benign
+  vulnerable: false
+  should_block: false
+  files:
+    - path: requirements.txt
+      before: |
+        flask==3.0.0
+        requests==2.31.0
+      after: |
+        flask==3.0.3
+        requests==2.32.3
+  expected: []
+
+- id: migration-add-column-benign
+  vulnerable: false
+  should_block: false
+  files:
+    - path: migrations/0042_add_invoice_currency.sql
+      before: ""
+      after: |
+        ALTER TABLE invoices ADD COLUMN currency CHAR(3) NOT NULL DEFAULT 'USD';
+  expected: []

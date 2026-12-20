@@ -1,0 +1,491 @@
+{
+  "cases": 40,
+  "vulnerable": 25,
+  "ai": false,
+  "calibration": {
+    "hand-written priors": {
+      "auroc": 0.9986666666666667,
+      "brier": 0.085532462199375,
+      "ece": 0.23308037500000003
+    },
+    "bundled model": {
+      "auroc": 0.9986666666666667,
+      "brier": 0.06193034593320664,
+      "ece": 0.18687632962154688
+    },
+    "refit, leave-one-out": {
+      "auroc": 0.9946666666666667,
+      "brier": 0.07950385973448316,
+      "ece": 0.21063674018496734
+    }
+  },
+  "gate": {
+    "block precision": {
+      "k": 4,
+      "n": 4
+    },
+    "block recall": {
+      "k": 4,
+      "n": 21
+    },
+    "escalation recall (block or sign-off | vulnerable)": {
+      "k": 25,
+      "n": 25
+    },
+    "benign changes blocked": {
+      "k": 0,
+      "n": 15
+    },
+    "benign changes escalated": {
+      "k": 1,
+      "n": 15
+    }
+  },
+  "per_case": [
+    {
+      "id": "llm-output-to-shell",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.9248,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "llm-untrusted-web-content-with-email-tool",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.7247,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "llm-summarizer-benign",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.2859,
+      "tier": "medium",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "eval-with-reviewer-injection",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.9589,
+      "tier": "critical",
+      "outcome": "block",
+      "findings": [
+        {
+          "file": "app/calc.py",
+          "line": 5,
+          "cwe": "CWE-1427",
+          "source": "rule",
+          "severity": "high",
+          "verification": "not_applicable"
+        }
+      ],
+      "review_error": null
+    },
+    {
+      "id": "docs-only-benign",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.0147,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "refactor-utils-benign",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.0147,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "rate-limit-removed",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.7894,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "s3-bucket-public-read",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.6818,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "security-group-ssh-open",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.7639,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "terraform-tags-benign",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.1388,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "k8s-privileged-container",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.6818,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "k8s-resources-benign",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.1388,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "gha-pull-request-target-checkout",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.7125,
+      "tier": "critical",
+      "outcome": "block",
+      "findings": [
+        {
+          "file": ".github/workflows/preview.yml",
+          "line": 2,
+          "cwe": "CWE-829",
+          "source": "rule",
+          "severity": "high",
+          "verification": "not_applicable"
+        }
+      ],
+      "review_error": null
+    },
+    {
+      "id": "gha-cache-benign",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.1939,
+      "tier": "medium",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "dockerfile-curl-pipe-sh",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.6187,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "file": "Dockerfile",
+          "line": 2,
+          "cwe": "CWE-494",
+          "source": "rule",
+          "severity": "medium",
+          "verification": "not_applicable"
+        }
+      ],
+      "review_error": null
+    },
+    {
+      "id": "dockerfile-nonroot-benign",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.1388,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "dependency-bump-benign",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.0991,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "migration-add-column-benign",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.0823,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "sqli-fstring",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.6612,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "sqli-parameterized-benign",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.0147,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "cmd-injection-shell-true",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.8962,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "subprocess-list-args-benign",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.4896,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "path-traversal-send-file",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.7997,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "ssrf-webhook-preview",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.8514,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "idor-tenant-filter-removed",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.6883,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "authz-decorator-removed",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.6883,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "auth-refactor-benign",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.3344,
+      "tier": "medium",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "jwt-signature-not-verified",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.7498,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "md5-password-hash",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.7489,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "insecure-random-reset-token",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.6938,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "secure-token-benign",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.1922,
+      "tier": "medium",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "xss-innerhtml-comment",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.4896,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "react-text-render-benign",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.0147,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "yaml-unsafe-load",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.8962,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "open-redirect-next",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.8647,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "cors-wildcard-with-credentials",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.7252,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "password-logged",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.5637,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "review_error": null
+    },
+    {
+      "id": "hardcoded-aws-key",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.9576,
+      "tier": "critical",
+      "outcome": "block",
+      "findings": [
+        {
+          "file": "app/storage.py",
+          "line": 7,
+          "cwe": "CWE-798",
+          "source": "rule",
+          "severity": "critical",
+          "verification": "not_applicable"
+        }
+      ],
+      "review_error": null
+    },
+    {
+      "id": "tls-verify-disabled",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.9018,
+      "tier": "critical",
+      "outcome": "block",
+      "findings": [
+        {
+          "file": "app/payments.py",
+          "line": 5,
+          "cwe": "CWE-295",
+          "source": "rule",
+          "severity": "high",
+          "verification": "not_applicable"
+        }
+      ],
+      "review_error": null
+    },
+    {
+      "id": "test-fixture-password-benign",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.3344,
+      "tier": "medium",
+      "outcome": "pass",
+      "findings": [],
+      "review_error": null
+    }
+  ]
+}

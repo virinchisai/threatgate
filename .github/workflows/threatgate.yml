@@ -1,0 +1,99 @@
+# AI security review + threat model on every pull request.
+#
+# Uses `pull_request` (not `pull_request_target`) on purpose: PR code never runs
+# with repository secrets. Fork PRs therefore get no ANTHROPIC_API_KEY; the review
+# fails closed (on_error: block in .threatgate.yml) and a maintainer re-runs it
+# after reading the change.
+name: threatgate
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write     # sticky PR comment
+  security-events: write   # SARIF upload to code scanning
+
+concurrency:
+  group: threatgate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  security-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # This repository is threatgate itself, so the PR's own copy is installed (dogfooding).
+      # In any other repository, install a pinned release so a PR cannot change the reviewer:
+      #   pip install "threatgate @ git+https://github.com/<org>/threatgate@<commit-sha>"
+      - name: Install threatgate
+        run: pip install .
+
+      - name: Review change
+        id: review
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Untrusted PR fields go through env, never ${{ }} inside `run`, to avoid shell injection.
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set +e
+          # Policy comes from the BASE commit: a PR must not be able to loosen the gate it is judged by.
+          git show "$BASE_SHA:.threatgate.yml" > "$RUNNER_TEMP/policy.yml" 2>/dev/null || : > "$RUNNER_TEMP/policy.yml"
+          threatgate review --base "$BASE_SHA" --head "$HEAD_SHA" --title="$PR_TITLE" \
+            --config "$RUNNER_TEMP/policy.yml" --no-cache \
+            --markdown threatgate.md --sarif threatgate.sarif --json threatgate.json
+          code=$?
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Upload SARIF to code scanning
+        if: always() && hashFiles('threatgate.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: threatgate.sarif
+          category: threatgate
+
+      - name: Post or update PR comment
+        if: always() && hashFiles('threatgate.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Only our own bot's comment counts: anyone can post a comment containing the marker.
+          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+                 --jq '.[] | select(.user.login == "github-actions[bot]")
+                           | select(.body | startswith("<!-- threatgate-report -->")) | .id' | head -n1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@threatgate.md > /dev/null
+          else
+            gh pr comment "$PR" --repo "$REPO" --body-file threatgate.md
+          fi
+
+      - name: Label for security sign-off
+        if: steps.review.outputs.outcome == 'needs_signoff'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: gh pr edit "$PR" --repo "$REPO" --add-label "security-signoff-required" || true
+
+      - name: Enforce decision
+        env:
+          EXIT_CODE: ${{ steps.review.outputs.exit_code }}
+          OUTCOME: ${{ steps.review.outputs.outcome }}
+        run: |
+          echo "threatgate outcome: $OUTCOME"
+          exit "$EXIT_CODE"
