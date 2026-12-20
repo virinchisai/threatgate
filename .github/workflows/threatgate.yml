@@ -14,6 +14,7 @@ permissions:
   contents: read
   pull-requests: write     # sticky PR comment
   security-events: write   # SARIF upload to code scanning
+  actions: read            # upload-sarif reads the workflow run (required on private repos)
 
 concurrency:
   group: threatgate-${{ github.event.pull_request.number }}
@@ -58,8 +59,11 @@ jobs:
           echo "exit_code=$code" >> "$GITHUB_OUTPUT"
           exit 0
 
+      # Reporting only: code scanning needs GitHub Advanced Security on private repos, and an
+      # upload failure must never decide the merge. The decision is enforced in the last step.
       - name: Upload SARIF to code scanning
         if: always() && hashFiles('threatgate.sarif') != ''
+        continue-on-error: true
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: threatgate.sarif
@@ -67,6 +71,7 @@ jobs:
 
       - name: Post or update PR comment
         if: always() && hashFiles('threatgate.md') != ''
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -83,17 +88,25 @@ jobs:
           fi
 
       - name: Label for security sign-off
-        if: steps.review.outputs.outcome == 'needs_signoff'
+        if: always() && steps.review.outputs.outcome == 'needs_signoff'
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
         run: gh pr edit "$PR" --repo "$REPO" --add-label "security-signoff-required" || true
 
+      # Always runs, whatever happened to the reporting steps above. Fails closed: if the review
+      # step produced no exit code (it crashed before deciding), the check fails.
       - name: Enforce decision
+        if: always()
         env:
           EXIT_CODE: ${{ steps.review.outputs.exit_code }}
           OUTCOME: ${{ steps.review.outputs.outcome }}
         run: |
-          echo "threatgate outcome: $OUTCOME"
-          exit "$EXIT_CODE"
+          echo "threatgate outcome: ${OUTCOME:-none}"
+          case "$EXIT_CODE" in
+            0) exit 0 ;;
+            "") echo "::error::review produced no decision; failing closed"; exit 1 ;;
+            *) exit "$EXIT_CODE" ;;
+          esac
