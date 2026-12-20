@@ -48,12 +48,23 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # Repository variable (Settings > Secrets and variables > Actions > Variables).
+          # "offline": rules and risk scoring only, no API calls. Unset or "online": full AI review.
+          # Offline is an explicit choice, never a fallback for a missing key: a fork PR (no secrets)
+          # must not silently skip the AI review.
+          THREATGATE_MODE: ${{ vars.THREATGATE_MODE }}
         run: |
           set +e
+          case "${THREATGATE_MODE:-online}" in
+            online) mode_args=() ;;
+            offline) mode_args=(--offline); echo "::warning::threatgate is in OFFLINE mode: no AI review" ;;
+            *) echo "::error::THREATGATE_MODE must be 'online' or 'offline', got '$THREATGATE_MODE'"
+               echo "exit_code=1" >> "$GITHUB_OUTPUT"; exit 0 ;;
+          esac
           # Policy comes from the BASE commit: a PR must not be able to loosen the gate it is judged by.
           git show "$BASE_SHA:.threatgate.yml" > "$RUNNER_TEMP/policy.yml" 2>/dev/null || : > "$RUNNER_TEMP/policy.yml"
           threatgate review --base "$BASE_SHA" --head "$HEAD_SHA" --title="$PR_TITLE" \
-            --config "$RUNNER_TEMP/policy.yml" --no-cache \
+            --config "$RUNNER_TEMP/policy.yml" --no-cache "${mode_args[@]}" \
             --markdown threatgate.md --sarif threatgate.sarif --json threatgate.json
           code=$?
           echo "exit_code=$code" >> "$GITHUB_OUTPUT"

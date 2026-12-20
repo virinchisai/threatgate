@@ -60,6 +60,13 @@ make calibrate                                  # refit the risk model on evals/
 - It keeps one sticky PR comment (matched by bot author, so it can't be spoofed), uploads SARIF, labels
   `security-signoff-required`, and enforces the decision.
 
+**Offline mode (no API credits needed):** set the repository variable `THREATGATE_MODE=offline`
+(Settings → Secrets and variables → Actions → Variables). The gate then runs rule checks and risk
+scoring only: secrets, disabled TLS, risky CI triggers and edits to the gate itself still block, and
+high-risk PRs still need sign-off, but no AI review or threat model runs, and every report says so.
+It is never switched on automatically: a missing key blocks rather than downgrading, so fork PRs
+can't skip the AI review. Delete the variable (or set `online`) to turn the AI review back on.
+
 **Deployment requirements:** make the `threatgate` check *required* in branch protection, and put
 `.github/` and `.threatgate.yml` under CODEOWNERS with required review. Without these, a PR can
 edit the workflow that reviews it (DESIGN.md §4).
