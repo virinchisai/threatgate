@@ -14,7 +14,9 @@ test:
 # Offline evaluation (no API calls). Results are committed under evals/results/.
 eval:
 	threatgate eval --corpus evals/corpus --out evals/results/dev-offline.md --json-out evals/results/dev-offline.json
-	threatgate eval --corpus evals/holdout --no-loocv --out evals/results/holdout-offline.md --json-out evals/results/holdout-offline.json
+	threatgate eval --corpus evals/holdout --no-loocv --out evals/results/holdout-v1-offline.md --json-out evals/results/holdout-v1-offline.json
+	threatgate eval --corpus evals/real --split dev --no-loocv --out evals/results/real-dev-offline.md --json-out evals/results/real-dev-offline.json
+	threatgate eval --corpus evals/real --split holdout --no-loocv --out evals/results/real-holdout-offline.md --json-out evals/results/real-holdout-offline.json
 
 # Regression floors on the dev corpus, set below current values (see evals/results/dev-offline.md).
 eval-gate:
@@ -25,5 +27,6 @@ eval-ai:
 	threatgate eval --ai --corpus evals/corpus --no-loocv --out evals/results/dev-ai.md --json-out evals/results/dev-ai.json
 	threatgate eval --ai --corpus evals/holdout --no-loocv --out evals/results/holdout-ai.md --json-out evals/results/holdout-ai.json
 
+# Fit on dev data only: the synthetic dev set plus the real corpus's dev split. Never on a holdout.
 calibrate:
-	threatgate calibrate --corpus evals/corpus --out src/threatgate/data/risk_model.json
+	threatgate calibrate --corpus evals/corpus evals/real --split dev --out src/threatgate/data/risk_model.json

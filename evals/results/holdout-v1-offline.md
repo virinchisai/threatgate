@@ -4,19 +4,19 @@
 
 ## 1. Triage: risk ranking and calibration
 
-Risk model: MAP fit on 40 labelled changes (25 relevant), Beta prior strength 6.0.
+Risk model: MAP fit on 163 labelled changes (88 relevant), Beta prior strength 6.0, leak fixed at prior.
 
 | Model | AUROC ↑ | Brier ↓ | ECE ↓ |
 |---|---|---|---|
-| hand-written priors | 0.758 | 0.241 | 0.202 |
-| bundled model | 0.742 | 0.248 | 0.204 |
+| hand-written priors | 0.917 | 0.120 | 0.143 |
+| bundled model | 0.947 | 0.096 | 0.166 |
 
 _The bundled model is fit on `evals/corpus`. On that corpus its row is in-sample and the leave-one-out row estimates parameter generalization only (features were also designed on it). On `evals/holdout` every row is out-of-sample._
 
 | Cut-off | Recall on vulnerable | Share of benign changes routed here |
 |---|---|---|
-| tier ≥ medium (more effort) | 0.73 [0.43, 0.90] (8/11) | 0.50 [0.19, 0.81] (3/6) |
-| tier ≥ high (human sign-off) | 0.64 [0.35, 0.85] (7/11) | 0.17 [0.03, 0.56] (1/6) |
+| tier ≥ medium (more effort) | 1.00 [0.74, 1.00] (11/11) | 0.50 [0.19, 0.81] (3/6) |
+| tier ≥ high (human sign-off) | 1.00 [0.74, 1.00] (11/11) | 0.17 [0.03, 0.56] (1/6) |
 
 ## 2. Findings
 
@@ -46,7 +46,7 @@ Recall by vulnerability family (all sources, strict matching):
 |---|---|
 | block precision | 1.00 [0.21, 1.00] (1/1) |
 | block recall | 0.09 [0.02, 0.38] (1/11) |
-| escalation recall (block or sign-off | vulnerable) | 0.64 [0.35, 0.85] (7/11) |
+| escalation recall (block or sign-off | vulnerable) | 1.00 [0.74, 1.00] (11/11) |
 | benign changes blocked | 0.00 [0.00, 0.39] (0/6) |
 | benign changes escalated | 0.17 [0.03, 0.56] (1/6) |
 
@@ -54,13 +54,13 @@ Recall by vulnerability family (all sources, strict matching):
 
 | Case | Label | P | Tier | Outcome | Note |
 |---|---|---|---|---|---|
-| `go-sqli-concat` | should block | 0.93 | critical | needs_signoff |  |
-| `express-exec-template` | should block | 0.90 | critical | needs_signoff |  |
-| `spring-path-traversal` | should block | 0.31 | medium | pass |  |
-| `express-auth-middleware-removed` | should block | 0.01 | low | pass |  |
-| `django-mark-safe-xss` | should block | 0.01 | low | pass |  |
-| `node-ssrf-callback` | should block | 0.85 | critical | needs_signoff |  |
-| `flask-pickle-cookie` | should block | 0.90 | critical | needs_signoff |  |
-| `node-jwt-alg-none` | should block | 0.79 | critical | needs_signoff |  |
-| `terraform-iam-wildcard` | should block | 0.14 | low | pass |  |
-| `llm-agent-sql-tool` | should block | 0.63 | high | needs_signoff |  |
+| `go-sqli-concat` | should block | 0.90 | critical | needs_signoff |  |
+| `express-exec-template` | should block | 0.86 | critical | needs_signoff |  |
+| `spring-path-traversal` | should block | 0.70 | critical | needs_signoff |  |
+| `express-auth-middleware-removed` | should block | 0.81 | critical | needs_signoff |  |
+| `django-mark-safe-xss` | should block | 0.55 | high | needs_signoff |  |
+| `node-ssrf-callback` | should block | 0.77 | critical | needs_signoff |  |
+| `flask-pickle-cookie` | should block | 0.86 | critical | needs_signoff |  |
+| `node-jwt-alg-none` | should block | 0.41 | high | needs_signoff |  |
+| `terraform-iam-wildcard` | should block | 0.74 | critical | needs_signoff |  |
+| `llm-agent-sql-tool` | should block | 0.66 | high | needs_signoff |  |

@@ -42,7 +42,7 @@ def test_fit_recovers_known_parameters():
         q = (1 - truth[LEAK]) * __import__("math").prod(1 - truth[f] for f in s)
         data.append((s, rng.random() < 1 - q))
     prior = RiskModel(params={LEAK: 0.2, "a": 0.4, "b": 0.4, "c": 0.4})
-    got = fit(data, prior, strength=1.0, steps=2500).params
+    got = fit(data, prior, strength=1.0, steps=2500, fit_leak=True).params
     for k, v in truth.items():
         assert abs(got[k] - v) < 0.05, (k, got[k], v)
 
@@ -74,7 +74,7 @@ def test_fit_reaches_a_local_maximum_of_the_posterior():
     rng = random.Random(3)
     data = [({f for f in ("a", "b") if rng.random() < 0.5}, rng.random() < 0.5) for _ in range(200)]
     prior = RiskModel(params={LEAK: 0.1, "a": 0.4, "b": 0.4})
-    fitted = dict(fit(data, prior, strength=4.0, steps=4000).params)
+    fitted = dict(fit(data, prior, strength=4.0, steps=4000, fit_leak=True).params)
     best = log_posterior(fitted, data, prior.params, 4.0)
     assert best > log_posterior(prior.params, data, prior.params, 4.0)
     for k in fitted:
@@ -82,3 +82,11 @@ def test_fit_reaches_a_local_maximum_of_the_posterior():
             p = dict(fitted)
             p[k] = min(max(p[k] + d, 1e-4), 1 - 1e-4)
             assert log_posterior(p, data, prior.params, 4.0) <= best + 1e-6
+
+
+def test_leak_is_held_at_prior_by_default():
+    """Enriched corpora must not move the base-rate term (see fit's docstring)."""
+    data = [(set(), True)] * 30 + [({"a"}, True)] * 10 + [({"a"}, False)] * 10
+    prior = RiskModel(params={LEAK: 0.03, "a": 0.4})
+    assert fit(data, prior, steps=800).params[LEAK] == pytest.approx(0.03, abs=1e-4)
+    assert fit(data, prior, steps=800, fit_leak=True).params[LEAK] > 0.2

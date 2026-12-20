@@ -19,20 +19,25 @@ Design rationale, the math, the threat model of the tool itself, and the evaluat
 
 ## Measured, not asserted
 
-`make eval` scores triage, findings and gate decisions on a labelled corpus. It uses 40 dev cases
-with deliberate hard negatives, plus a 17-case **holdout written after the features were frozen**.
-Every rate carries a Wilson 95% interval.
+`make eval` scores triage, findings and gate decisions on three labelled sets, with Wilson 95%
+intervals on every rate:
+- 49 authored dev cases, including deliberate hard negatives;
+- the original 17-case holdout, now contaminated and kept for regression only;
+- **100 real vulnerabilities from the GitHub Advisory Database as matched pairs**: the change that
+  introduced the bug, and its fix. They are split by advisory-id hash before any case was read;
+  the 43-advisory holdout was scored once.
 
-| Offline triage | Dev (n=40) | Holdout (n=17) |
+| Offline triage on the **real-world holdout** (86 cases, unseen) | v1 | v2 (current) |
 |---|---|---|
-| AUROC | 0.999 (in-sample) | **0.742** |
-| Recall at tier ≥ medium | 1.00 [0.87, 1.00] | **0.73 [0.43, 0.90]** |
-| Benign changes sent to sign-off | 0.07 [0.01, 0.30] | **0.17 [0.03, 0.56]** |
+| AUROC | 0.53 | **0.58** |
+| Vulnerable changes sent to human sign-off | 0.12 [0.05, 0.24] | **0.37 [0.24, 0.52]** |
+| Fixes sent to sign-off (cost) | 0.02 | 0.26 |
+| Vulnerable side scored above its own fix | 0.52 | 0.56 (≈ chance) |
 
-The gap between the two columns is the honest cost of engineering features on the dev set, and the
-holdout column is the one to quote. Full reports are in `evals/results/`, and what the gap means and
-what comes next is in DESIGN.md §5. The AI-reviewer numbers come from `make eval-ai`, which needs API
-access and hasn't been run yet.
+On authored cases the same detector scores AUROC 0.997, but on real fixes it scores 0.58.
+**Offline rules and triage are a fallback, not a gate.** They find where security-relevant code
+changes, not whether a change makes it weaker; that takes the AI reviewer. Details are in
+DESIGN.md §5 and `evals/results/`.
 
 ## Quick start
 
@@ -118,7 +123,8 @@ src/threatgate/
   evaluation.py  corpus validation, matching, AUROC/Brier/ECE, Wilson intervals
   report.py      Markdown, SARIF 2.1.0, JSON
   data/risk_model.json   fitted parameters (provenance recorded inside)
-evals/corpus/    40 dev cases     evals/holdout/  17 frozen cases     evals/results/  reports
+evals/corpus/    49 authored dev cases    evals/holdout/  17 (holdout v1, contaminated)
+evals/real/      100 GHSA matched pairs (manifest + builder)    evals/results/  reports
 tests/           83 tests, 97% line coverage: property tests (Hypothesis), parameter recovery,
                  optimality check, wire-format test against the real SDK, fail-closed paths
 ```

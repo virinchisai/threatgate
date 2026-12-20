@@ -1,5 +1,8 @@
-# HOLDOUT SET. Written after signal features were frozen; never used to tune features or fit the
-# risk model. Do not edit to improve scores: add new cases to evals/corpus instead.
+# HOLDOUT SET v1. Written after signal features v1 were frozen and scored once (see
+# evals/results/holdout-offline.md history). CONTAMINATED since detector v2: its three triage
+# misses (auth middleware removal, Django mark_safe, HCL IAM wildcards) drove v2 feature changes,
+# so its scores no longer estimate generalization. Kept for regression tracking only; the unseen
+# test set is evals/real (holdout split). Do not edit to improve scores.
 - id: go-sqli-concat
   vulnerable: true
   should_block: true

@@ -93,6 +93,10 @@ class Expected:
     cwe: str
     file: str
     lines: tuple[int, int]
+    also: tuple[str, ...] = ()  # further acceptable CWEs (advisories often list several)
+
+    def accepts(self, cwe: str) -> bool:
+        return any(same_family(cwe, c) for c in (self.cwe, *self.also))
 
 
 @dataclass(frozen=True)
@@ -133,8 +137,13 @@ def _locate(after: str, needle: str, case_id: str) -> tuple[int, int]:
     return start, start + needle.count("\n")
 
 
-def load_corpus(path: str | Path) -> list[Case]:
+def load_corpus(path: str | Path, split: str | None = None) -> list[Case]:
+    """Load labelled cases: a YAML file, a directory of YAML files, or a real-world corpus
+    directory (``manifest.jsonl``, see :mod:`threatgate.realcorpus`), optionally one split of it."""
     p = Path(path)
+    if (p / "manifest.jsonl").exists():
+        from .realcorpus import load_real_corpus  # noqa: PLC0415 -- realcorpus imports this module
+        return load_real_corpus(p, split=split)
     files = sorted(p.glob("*.yaml")) if p.is_dir() else [p]
     cases: list[Case] = []
     for fp in files:
@@ -224,7 +233,7 @@ def match_findings(pred: Sequence[Finding], exp: Sequence[Expected], *, strict_c
     for e in exp:
         lo, hi = e.lines[0] - tol, e.lines[1] + tol
         best = next((f for f in unused if f.file == e.file and (f.line == 0 or lo <= f.line <= hi)
-                     and (not strict_cwe or same_family(f.cwe, e.cwe))), None)
+                     and (not strict_cwe or e.accepts(f.cwe))), None)
         if best is None:
             missed.append(e)
         else:
@@ -314,6 +323,17 @@ class EvalReport:
     def tier_benign_rate(self, tiers: set[str]) -> Rate:
         neg = [r for r in self.results if not r.vulnerable]
         return Rate(sum(r.tier in tiers for r in neg), len(neg))
+
+    def pair_discrimination(self) -> tuple[float, int] | None:
+        """Matched pairs (``X:introduce`` vs ``X:fix``): share of pairs where the vulnerable side
+        scores higher (ties count half). 0.5 is chance; it measures direction, not topic."""
+        p = {r.id: r.probability for r in self.results}
+        pairs = [(p[i], p[i[: -len(":introduce")] + ":fix"]) for i in p
+                 if i.endswith(":introduce") and i[: -len(":introduce")] + ":fix" in p]
+        if not pairs:
+            return None
+        wins = sum(1.0 if a > b else 0.5 if a == b else 0.0 for a, b in pairs)
+        return wins / len(pairs), len(pairs)
 
     def gate(self) -> dict[str, Rate]:
         blocked = [r for r in self.results if r.outcome == "block"]
@@ -442,6 +462,13 @@ def render(rep: EvalReport) -> str:
                          ("tier ≥ high (human sign-off)", {"high", "critical"})):
         out.append(f"| {label} | {rep.tier_recall(tiers)} | {rep.tier_benign_rate(tiers)} |")
 
+    pd = rep.pair_discrimination()
+    if pd is not None:
+        share, n_pairs = pd
+        k_half = round(share * n_pairs)
+        out += ["", f"**Within-pair discrimination** (vulnerable side scored above its own fix, ties half): "
+                    f"{share:.2f} over {n_pairs} matched pairs, Wilson [{wilson(k_half, n_pairs)[0]:.2f}, "
+                    f"{wilson(k_half, n_pairs)[1]:.2f}]. 0.50 is chance."]
     out += ["", "## 2. Findings", "",
             "| Source | Matching | Precision | Recall |", "|---|---|---|---|"]
     sources: list[tuple[str, str | None]] = [("rules", "rule")]
