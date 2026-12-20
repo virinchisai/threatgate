@@ -37,11 +37,17 @@ def run(changes: ChangeSet, policy: Policy, backend: LLMBackend | None, *,
     review: ReviewResult | None = None
     review_error: str | None = None
     if backend is not None and scoped.files:
+        # A backend with a small context window (local models) caps how much untrusted content
+        # one request may carry: 70% for the diff, 30% for repository context.
+        request_chars, context_chars = policy.max_request_chars, policy.context_budget_chars
+        budget = backend.input_budget_chars
+        if budget is not None:
+            request_chars = min(request_chars, int(budget * 0.7))
+            context_chars = min(context_chars, budget - request_chars)
         try:
             if repo is not None:
-                snippets = gather(scoped, repo, budget_chars=policy.context_budget_chars)
-            reviewer = Reviewer(backend, max_request_chars=policy.max_request_chars,
-                                max_batches=policy.max_batches)
+                snippets = gather(scoped, repo, budget_chars=context_chars)
+            reviewer = Reviewer(backend, max_request_chars=request_chars, max_batches=policy.max_batches)
             review = reviewer.review(scoped, assessment, snippets, title=title)
             if policy.verify:
                 reviewer.verify(scoped, review, policy.block_on, snippets)

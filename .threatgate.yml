@@ -1,5 +1,8 @@
 # threatgate policy. Every field is optional; values shown are the defaults unless noted.
-model: claude-opus-5-5
+provider: anthropic        # anthropic (Claude API) | ollama (free local model). CI picks via THREATGATE_MODE
+model: claude-opus-5-5     # model when provider is anthropic
+local_model: qwen2.5-coder:7b  # model when provider is ollama
+ai_role: gate             # gate: AI findings can block | advisory: they escalate to human sign-off
 block_on: high            # lowest severity that blocks merge: critical | high | medium | low | info
 min_confidence: medium    # findings below this confidence are reported but never block
 signoff_tier: high        # risk tier at/above which a human security reviewer must approve (or: never)

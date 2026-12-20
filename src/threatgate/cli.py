@@ -9,8 +9,8 @@ from pathlib import Path
 
 from .context import GitRepoReader, RepoReader
 from .diff import ChangeSet, GitError, git_diff, parse_diff
-from .evaluation import EvalThresholds, evaluate, load_corpus, render
-from .llm import AnthropicBackend, CachingBackend, LLMBackend
+from .evaluation import EvalThresholds, evaluate, load_corpus, merge_results, render
+from .llm import AnthropicBackend, CachingBackend, LLMBackend, OllamaBackend
 from .pipeline import run
 from .policy import Policy
 from .report import dumps, to_json, to_markdown, to_sarif
@@ -30,7 +30,11 @@ def _risk_model(policy: Policy) -> RiskModel:
 
 
 def make_backend(policy: Policy, no_cache: bool = False) -> LLMBackend:
-    backend: LLMBackend = AnthropicBackend(model=policy.model, use_fallbacks=policy.use_fallbacks)
+    backend: LLMBackend
+    if policy.provider == "ollama":
+        backend = OllamaBackend(model=policy.local_model, base_url=policy.ollama_url)
+    else:
+        backend = AnthropicBackend(model=policy.model, use_fallbacks=policy.use_fallbacks)
     if policy.cache_dir and not no_cache:
         backend = CachingBackend(backend, policy.cache_dir)
     return backend
@@ -43,6 +47,29 @@ def _add_diff_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--diff-file", help="Read a unified diff from this file ('-' for stdin) instead of git")
     p.add_argument("--context", type=int, default=15, help="Context lines around each change (default: 15)")
     p.add_argument("--config", help="Policy file (default: .threatgate.yml if present)")
+
+
+def _apply_overrides(policy: Policy, args: argparse.Namespace) -> Policy:
+    if getattr(args, "provider", None):
+        policy.provider = args.provider
+    if getattr(args, "ai_role", None):
+        policy.ai_role = args.ai_role
+    if getattr(args, "ollama_url", None):
+        policy.ollama_url = args.ollama_url
+    if getattr(args, "model", None):
+        if policy.provider == "ollama":
+            policy.local_model = args.model
+        else:
+            policy.model = args.model
+    policy.validate()
+    return policy
+
+
+def _add_provider_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--provider", choices=["anthropic", "ollama"], help="Override the policy's AI provider")
+    p.add_argument("--model", help="Model for the active provider (overrides the policy)")
+    p.add_argument("--ai-role", choices=["gate", "advisory"], help="advisory: AI findings escalate, never block")
+    p.add_argument("--ollama-url", help="Ollama server URL (default http://127.0.0.1:11434)")
 
 
 def cmd_triage(args: argparse.Namespace) -> int:
@@ -60,9 +87,7 @@ def cmd_triage(args: argparse.Namespace) -> int:
 
 
 def cmd_review(args: argparse.Namespace) -> int:
-    policy = Policy.load(args.config)
-    if args.model:
-        policy.model = args.model
+    policy = _apply_overrides(Policy.load(args.config), args)
     changes = _load_changes(args)
     backend = None if args.offline else make_backend(policy, args.no_cache)
     repo: RepoReader | None = None
@@ -93,10 +118,20 @@ def cmd_review(args: argparse.Namespace) -> int:
 
 def cmd_eval(args: argparse.Namespace) -> int:
     cases = load_corpus(args.corpus)
-    policy = Policy.load(args.config)
+    policy = _apply_overrides(Policy.load(args.config), args)
     policy.cache_dir = None if args.no_cache else (policy.cache_dir or ".threatgate-cache")
-    backend = make_backend(policy, args.no_cache) if args.ai else None
-    report = evaluate(cases, policy, backend=backend, risk_model=_risk_model(policy), loocv=not args.no_loocv)
+    if args.shard:
+        k, n = (int(x) for x in args.shard.split("/"))
+        if not 0 <= k < n:
+            raise ValueError("--shard must be K/N with 0 <= K < N")
+        cases = [c for i, c in enumerate(cases) if i % n == k]
+    if args.from_results:
+        report = merge_results(cases, [Path(p) for p in args.from_results], policy,
+                               risk_model=_risk_model(policy))
+    else:
+        backend = make_backend(policy, args.no_cache) if args.ai else None
+        report = evaluate(cases, policy, backend=backend, risk_model=_risk_model(policy),
+                          loocv=not args.no_loocv and not args.shard)
     text = render(report)
     if args.out:
         Path(args.out).write_text(text)
@@ -128,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("review", help="Triage, threat-model, review and verify a change, then apply policy")
     _add_diff_args(r)
     r.add_argument("--title", help="PR title, passed to the reviewer as context")
-    r.add_argument("--model", help="Override the Claude model from the policy file")
+    _add_provider_args(r)
     r.add_argument("--offline", action="store_true", help="Rules and triage only; no API call")
     r.add_argument("--repo", help="Repository to read context from (default: cwd when diffing with git)")
     r.add_argument("--no-repo-context", action="store_true", help="Do not add definitions/callers from the repo")
@@ -147,7 +182,12 @@ def main(argv: list[str] | None = None) -> int:
     e = sub.add_parser("eval", help="Measure triage, findings and gate decisions on a labelled corpus")
     e.add_argument("--corpus", default="evals/corpus")
     e.add_argument("--config")
-    e.add_argument("--ai", action="store_true", help="Also run the AI review (costs API tokens)")
+    e.add_argument("--ai", action="store_true", help="Also run the AI review (with the anthropic provider, "
+                   "this costs API tokens)")
+    _add_provider_args(e)
+    e.add_argument("--shard", help="K/N: evaluate only cases i with i %% N == K (for parallel CI jobs)")
+    e.add_argument("--from-results", nargs="+", metavar="JSON",
+                   help="Merge per-shard --json-out files instead of running the cases")
     e.add_argument("--no-cache", action="store_true")
     e.add_argument("--no-loocv", action="store_true", help="Skip leave-one-out calibration analysis")
     e.add_argument("--out", help="Write the Markdown report here")

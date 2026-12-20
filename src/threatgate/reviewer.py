@@ -143,36 +143,42 @@ class Reviewer:
                snippets: Sequence[Snippet] = ()) -> None:
         """Adversarially re-check AI findings that would block. Mutates the findings in place.
 
-        Only a refutation lowers a finding's standing; if verification itself fails the
-        findings stay ``unverified`` and policy treats them as blocking (fail closed).
+        Each request carries only the files its findings point at, batched to the request size
+        limit. Only a refutation lowers a finding's standing; if verification fails, findings stay
+        ``unverified`` and policy treats them as blocking (fail closed).
         """
         candidates = [(f"F{i}", f) for i, f in enumerate(result.findings, 1)
                       if f.source == "ai" and f.anchored
                       and SEVERITY_RANK[f.severity] >= SEVERITY_RANK[block_on]]
         if not candidates:
             return
-        files = [f for f in changes.files if not f.is_binary and f.patch]
-        user = verify_user(files, candidates, snippets)
+        cited = {f.file for _, f in candidates}
+        files = [fd for fd in changes.files if fd.path in cited and not fd.is_binary and fd.patch]
         effort: Effort = "high" if result.effort in ("low", "medium") else result.effort
-        try:
-            data = self._call(JSONRequest("verify", VERIFY_SYSTEM, user, VERIFY_SCHEMA, effort), result)
-            out = VerifyOutput.model_validate(data)
-        except (ReviewError, ValidationError) as e:
-            result.notes.append(f"Verification did not complete ({e}); unverified findings are treated as blocking.")
-            return
-        by_id = dict(candidates)
-        for v in out.verdicts:
-            f = by_id.get(v.finding_id)
-            if f is None:
+        for group in batch_files(files, self.max_request_chars):
+            paths = {fd.path for fd in group}
+            batch = [(fid, f) for fid, f in candidates if f.file in paths]
+            user = verify_user(group, batch, snippets)
+            try:
+                data = self._call(JSONRequest("verify", VERIFY_SYSTEM, user, VERIFY_SCHEMA, effort), result)
+                out = VerifyOutput.model_validate(data)
+            except (ReviewError, ValidationError) as e:
+                result.notes.append(f"Verification did not complete ({e}); unverified findings are treated "
+                                    "as blocking.")
                 continue
-            f.verification = v.verdict
-            note = v.reasoning
-            if v.preconditions:
-                note += " Preconditions: " + "; ".join(v.preconditions)
-            f.verification_note = note
-            if v.verdict == "confirmed" and SEVERITY_RANK[v.severity] < SEVERITY_RANK[f.severity]:
-                f.verification_note += f" (severity lowered from {f.severity})"
-                f.severity = v.severity
+            by_id = dict(batch)
+            for v in out.verdicts:
+                f = by_id.get(v.finding_id)
+                if f is None:
+                    continue
+                f.verification = v.verdict
+                note = v.reasoning
+                if v.preconditions:
+                    note += " Preconditions: " + "; ".join(v.preconditions)
+                f.verification_note = note
+                if v.verdict == "confirmed" and SEVERITY_RANK[v.severity] < SEVERITY_RANK[f.severity]:
+                    f.verification_note += f" (severity lowered from {f.severity})"
+                    f.severity = v.severity
         missing = [fid for fid, f in candidates if f.verification == "unverified"]
         if missing:
             result.notes.append(f"Verifier returned no verdict for {', '.join(missing)}; treated as blocking.")

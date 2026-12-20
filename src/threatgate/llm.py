@@ -12,6 +12,10 @@ import hashlib
 import json
 import os
 import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -58,7 +62,14 @@ class JSONResponse:
 
 
 class LLMBackend(Protocol):
-    model: str
+    @property
+    def model(self) -> str: ...
+
+    @property
+    def input_budget_chars(self) -> int | None:
+        """How many characters of untrusted content (diff + repository context) one request can
+        carry, or None for no backend-specific limit. Small local models have small windows."""
+        ...
 
     def complete_json(self, req: JSONRequest) -> JSONResponse: ...
 
@@ -75,6 +86,8 @@ def estimate_cost(model: str, usage: Mapping[str, int]) -> float | None:
 
 class AnthropicBackend:
     """Claude via the Messages API: streaming, structured output, adaptive thinking, refusal fallback."""
+
+    input_budget_chars: int | None = None
 
     def __init__(self, model: str = DEFAULT_MODEL, client: anthropic.Anthropic | None = None,
                  use_fallbacks: bool = True) -> None:
@@ -147,6 +160,7 @@ class CachingBackend:
     def __init__(self, inner: LLMBackend, cache_dir: str | Path) -> None:
         self.inner = inner
         self.model = inner.model
+        self.input_budget_chars = inner.input_budget_chars
         self.dir = Path(cache_dir)
 
     def key(self, req: JSONRequest) -> str:
@@ -167,3 +181,99 @@ class CachingBackend:
             json.dump({"data": resp.data, "model": resp.model, "usage": resp.usage}, fh)
         os.replace(tmp, path)
         return resp
+
+
+DEFAULT_LOCAL_MODEL = "qwen2.5-coder:7b"
+CHARS_PER_TOKEN = 3.0  # conservative for code; real ratio is ~3.5-4, so budgets err on the safe side
+
+
+class OllamaBackend:
+    """An open model served by a local Ollama server (``POST /api/chat``, JSON schema in ``format``).
+
+    Free and offline, but small models have small context windows, and **Ollama silently
+    truncates prompts that exceed ``num_ctx``**. This adapter therefore (1) publishes an input
+    budget so the pipeline sizes requests to fit, and (2) refuses any response whose prompt
+    filled the window, because a review of a silently truncated diff would look clean.
+    """
+
+    def __init__(self, model: str = DEFAULT_LOCAL_MODEL, base_url: str = "http://127.0.0.1:11434",
+                 num_ctx: int = 16384, num_predict: int = 4096, timeout: float = 2400.0) -> None:
+        if urllib.parse.urlsplit(base_url).scheme not in ("http", "https"):
+            raise ValueError(f"ollama_url must be an http(s) URL, got {base_url!r}")
+        self.base_url = base_url.rstrip("/")
+        self.num_ctx = num_ctx
+        self.num_predict = num_predict
+        self.timeout = timeout
+        self._name = model
+        self._digest: str | None = None
+        # Reserve output tokens and ~3k tokens for the system prompt, schema and framing.
+        self.input_budget_chars: int | None = max(4000, int((num_ctx - num_predict - 3000) * CHARS_PER_TOKEN))
+
+    @property
+    def model(self) -> str:
+        """Name plus content digest, so reports and cache keys pin the exact weights."""
+        if self._digest is None:
+            self._digest = self._lookup_digest() or "unknown"
+        return f"{self._name}@{self._digest}"
+
+    def _request(self, path: str, body: dict[str, Any] | None = None, timeout: float | None = None) -> Any:
+        data = None if body is None else json.dumps(body).encode()
+        req = urllib.request.Request(f"{self.base_url}{path}", data=data,  # noqa: S310 -- scheme checked in __init__
+                                     headers={"Content-Type": "application/json"},
+                                     method="GET" if body is None else "POST")
+        with urllib.request.urlopen(req, timeout=timeout or self.timeout) as resp:  # noqa: S310 -- http(s) only
+            return json.loads(resp.read().decode())
+
+    def _lookup_digest(self) -> str | None:
+        try:
+            tags = self._request("/api/tags", timeout=10)
+        except (urllib.error.URLError, OSError, json.JSONDecodeError):
+            return None
+        for m in tags.get("models", []):
+            if m.get("name") == self._name or m.get("model") == self._name:
+                return str(m.get("digest", ""))[:12] or None
+        return None
+
+    def complete_json(self, req: JSONRequest) -> JSONResponse:
+        # Grammar-constrained decoding enforces the schema; stating it in the prompt as well
+        # measurably helps small models fill fields sensibly rather than minimally.
+        system = (req.system + "\n\nRespond only with a JSON object matching this JSON schema:\n"
+                  + json.dumps(req.schema, separators=(",", ":")))
+        body = {
+            "model": self._name,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": req.user}],
+            "stream": False,
+            "format": dict(req.schema),
+            "options": {"temperature": 0, "seed": 0, "num_ctx": self.num_ctx, "num_predict": self.num_predict},
+            "keep_alive": "30m",
+        }
+        started = time.monotonic()
+        try:
+            out = self._request("/api/chat", body)
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode(errors="replace")[:300]
+            if e.code == 404:
+                raise LLMError(f"Ollama has no model {self._name!r}; run `ollama pull {self._name}` ({detail})") from e
+            raise LLMError(f"Ollama error {e.code}: {detail}") from e
+        except (urllib.error.URLError, OSError) as e:
+            raise LLMError(f"Could not reach Ollama at {self.base_url}: {e}") from e
+        except json.JSONDecodeError as e:
+            raise LLMError(f"Ollama returned a non-JSON envelope: {e}") from e
+
+        prompt_tokens = int(out.get("prompt_eval_count") or 0)
+        output_tokens = int(out.get("eval_count") or 0)
+        usage = {"input_tokens": prompt_tokens, "output_tokens": output_tokens,
+                 "wall_seconds": round(time.monotonic() - started)}
+        if out.get("done_reason") == "length":
+            raise LLMError(f"{req.purpose}: local model hit num_predict={self.num_predict} before finishing.")
+        if prompt_tokens and prompt_tokens + output_tokens >= self.num_ctx:
+            raise LLMError(f"{req.purpose}: prompt filled the {self.num_ctx}-token context window, so Ollama may "
+                           "have truncated the diff; refusing a review of partial input.")
+        content = (out.get("message") or {}).get("content", "")
+        try:
+            data = json.loads(content)
+        except json.JSONDecodeError as e:
+            raise LLMError(f"{req.purpose}: local model output is not JSON: {e}") from e
+        if not isinstance(data, dict):
+            raise LLMError(f"{req.purpose}: local model output is not a JSON object.")
+        return JSONResponse(data=data, model=self.model, usage=usage)

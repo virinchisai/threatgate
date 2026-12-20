@@ -21,6 +21,7 @@ interval is the honest part of the number.
 from __future__ import annotations
 
 import difflib
+import json
 import math
 from collections import Counter
 from collections.abc import Sequence
@@ -344,14 +345,13 @@ class EvalReport:
     def to_dict(self) -> dict[str, Any]:
         return {
             "cases": len(self.results), "vulnerable": sum(self.labels), "ai": self.ai,
+            "llm_model": self.llm_model, "model_provenance": self.model_provenance,
             "calibration": self.calibration,
             "gate": {k: {"k": v.k, "n": v.n} for k, v in self.gate().items()},
             "per_case": [{"id": r.id, "vulnerable": r.vulnerable, "should_block": r.should_block,
-                          "probability": round(r.probability, 4), "tier": r.tier, "outcome": r.outcome,
-                          "findings": [{"file": f.file, "line": f.line, "cwe": f.cwe, "source": f.source,
-                                        "severity": f.severity, "verification": f.verification}
-                                       for f in r.findings],
-                          "review_error": r.review_error} for r in self.results],
+                          "probability": round(r.probability, 6), "tier": r.tier, "outcome": r.outcome,
+                          "findings": [f.model_dump() for f in r.findings],
+                          "usage": r.usage, "review_error": r.review_error} for r in self.results],
         }
 
 
@@ -384,6 +384,43 @@ def evaluate(cases: Sequence[Case], policy: Policy, *, backend: LLMBackend | Non
         calibration["refit, leave-one-out"] = _calibration_metrics(probs, labels)
     return EvalReport(results, ai=backend is not None, model_provenance=model.provenance,
                       llm_model=backend.model if backend else None, calibration=calibration)
+
+
+def merge_results(cases: Sequence[Case], paths: Sequence[Path], policy: Policy,
+                  risk_model: RiskModel | None = None) -> EvalReport:
+    """Rebuild one report from per-shard JSON files (``--json-out``). Labels and expected findings
+    always come from the corpus, never from the result files; every corpus case must appear
+    exactly once, so a missing or duplicated shard is an error rather than a smaller sample."""
+    entries: dict[str, dict[str, Any]] = {}
+    ai, llm_model = False, None
+    for p in paths:
+        d = json.loads(p.read_text())
+        ai = ai or bool(d.get("ai"))
+        llm_model = llm_model or d.get("llm_model")
+        for e in d["per_case"]:
+            if e["id"] in entries:
+                raise ValueError(f"case {e['id']!r} appears in more than one result file")
+            entries[e["id"]] = e
+    missing = [c.id for c in cases if c.id not in entries]
+    unknown = sorted(set(entries) - {c.id for c in cases})
+    if missing or unknown:
+        raise ValueError(f"result files do not match the corpus: missing {missing}, unknown {unknown}")
+    results = []
+    for c in cases:
+        e = entries[c.id]
+        results.append(CaseResult(c.id, c.vulnerable, c.should_block, float(e["probability"]), e["tier"],
+                                  e["outcome"], [Finding(**f) for f in e["findings"]], c.expected,
+                                  e.get("review_error"), dict(e.get("usage") or {})))
+    model = risk_model or RiskModel.default()
+    labels = [c.vulnerable for c in cases]
+    feats = [assess(c.changes(), model, ignore=policy.ignored).extraction.features for c in cases]
+    prior = RiskModel(params=dict(PRIORS))
+    calibration = {
+        "hand-written priors": _calibration_metrics([prior.probability(f) for f in feats], labels),
+        "bundled model": _calibration_metrics([r.probability for r in results], labels),
+    }
+    return EvalReport(results, ai=ai, model_provenance=model.provenance, llm_model=llm_model,
+                      calibration=calibration)
 
 
 def render(rep: EvalReport) -> str:
@@ -438,6 +475,14 @@ def render(rep: EvalReport) -> str:
         for r in rep.results:
             usage.update(r.usage)
         cost = estimate_cost(rep.llm_model or "", usage)
-        out += ["", f"Tokens: {usage['input_tokens']:,} in / {usage['output_tokens']:,} out"
-                    + (f"; ≈${cost:.2f} total, ≈${cost / n:.3f} per change at list price." if cost else ".")]
+        errors = sum(1 for r in rep.results if r.review_error)
+        out += ["", "## AI review cost and reliability", "",
+                f"Model: `{rep.llm_model}`. AI review failed on {errors}/{n} changes "
+                "(those count as missed findings above).",
+                f"Tokens: {usage['input_tokens']:,} in / {usage['output_tokens']:,} out"
+                + (f"; ≈${cost:.2f} total, ≈${cost / n:.3f} per change at list price." if cost else
+                   " (no API cost).")]
+        if usage.get("wall_seconds"):
+            out.append(f"Model wall time: {usage['wall_seconds'] / 60:.0f} min total, "
+                       f"{usage['wall_seconds'] / n / 60:.1f} min per change.")
     return "\n".join(out) + "\n"

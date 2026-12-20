@@ -88,6 +88,7 @@ def test_cache_hits_and_keys(tmp_path):
 
     class Inner:
         model = "m"
+        input_budget_chars = None
 
         def complete_json(self, req):
             calls.append(req)

@@ -23,7 +23,10 @@ concurrency:
 jobs:
   security-review:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Local mode runs a 7B model on a CPU runner: allow for minutes per request.
+    timeout-minutes: 90
+    env:
+      LOCAL_MODEL: ${{ vars.THREATGATE_LOCAL_MODEL || 'qwen2.5-coder:7b' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,6 +43,22 @@ jobs:
       - name: Install threatgate
         run: pip install .
 
+      # Local mode only: a free open model served by Ollama on this runner. Model weights are
+      # cached between runs (content-addressed blobs; a PR's cache writes stay in its own scope).
+      - name: Cache local model
+        if: vars.THREATGATE_MODE == 'local'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.ollama/models
+          key: ollama-models-${{ env.LOCAL_MODEL }}-v1
+
+      # If setup fails, the review still runs: the advisory AI then reports "did not complete" in
+      # the PR comment and the change goes to human sign-off, rather than failing without a comment.
+      - name: Start local model
+        if: vars.THREATGATE_MODE == 'local'
+        continue-on-error: true
+        run: .github/scripts/setup-ollama.sh "$LOCAL_MODEL"
+
       - name: Review change
         id: review
         env:
@@ -48,17 +67,21 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          # Repository variable (Settings > Secrets and variables > Actions > Variables).
-          # "offline": rules and risk scoring only, no API calls. Unset or "online": full AI review.
-          # Offline is an explicit choice, never a fallback for a missing key: a fork PR (no secrets)
-          # must not silently skip the AI review.
+          # Repository variable (Settings > Secrets and variables > Actions > Variables):
+          #   unset / "online": Claude reviews and can block (needs ANTHROPIC_API_KEY and credits)
+          #   "local":   a free open model on this runner; its findings are advisory (escalate to sign-off)
+          #   "offline": rules and risk scoring only
+          # No mode is ever chosen as a fallback for a missing key: a fork PR (no secrets) must not
+          # silently get a weaker review.
           THREATGATE_MODE: ${{ vars.THREATGATE_MODE }}
         run: |
           set +e
           case "${THREATGATE_MODE:-online}" in
             online) mode_args=() ;;
+            local) mode_args=(--provider ollama --model "$LOCAL_MODEL" --ai-role advisory)
+                   echo "::notice::threatgate LOCAL mode: $LOCAL_MODEL, advisory" ;;
             offline) mode_args=(--offline); echo "::warning::threatgate is in OFFLINE mode: no AI review" ;;
-            *) echo "::error::THREATGATE_MODE must be 'online' or 'offline', got '$THREATGATE_MODE'"
+            *) echo "::error::THREATGATE_MODE must be 'online', 'local' or 'offline', got '$THREATGATE_MODE'"
                echo "exit_code=1" >> "$GITHUB_OUTPUT"; exit 0 ;;
           esac
           # Policy comes from the BASE commit: a PR must not be able to loosen the gate it is judged by.
