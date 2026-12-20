@@ -1,0 +1,13 @@
+# Code owners for threatgate. Enforced only when branch protection on `main` has
+# "Require review from Code Owners" turned on. Later rules take precedence.
+
+# Default: everything.
+*                               @virinchisai
+
+# The security gate itself. A PR that changes these can change how every later PR
+# is reviewed, so they always need an owner's review (see DESIGN.md §4).
+/.github/                       @virinchisai
+/.threatgate.yml                @virinchisai
+/src/threatgate/                @virinchisai
+/src/threatgate/data/           @virinchisai
+/evals/                         @virinchisai
