@@ -2,6 +2,8 @@
   "cases": 17,
   "vulnerable": 11,
   "ai": false,
+  "llm_model": null,
+  "model_provenance": "MAP fit on 40 labelled changes (25 relevant), Beta prior strength 6.0",
   "calibration": {
     "hand-written priors": {
       "auroc": 0.7575757575757576,
@@ -41,40 +43,44 @@
       "id": "go-sqli-concat",
       "vulnerable": true,
       "should_block": true,
-      "probability": 0.9311,
+      "probability": 0.931113,
       "tier": "critical",
       "outcome": "needs_signoff",
       "findings": [],
+      "usage": {},
       "review_error": null
     },
     {
       "id": "go-parameterized-benign",
       "vulnerable": false,
       "should_block": false,
-      "probability": 0.7997,
+      "probability": 0.79969,
       "tier": "critical",
       "outcome": "needs_signoff",
       "findings": [],
+      "usage": {},
       "review_error": null
     },
     {
       "id": "express-exec-template",
       "vulnerable": true,
       "should_block": true,
-      "probability": 0.8962,
+      "probability": 0.896239,
       "tier": "critical",
       "outcome": "needs_signoff",
       "findings": [],
+      "usage": {},
       "review_error": null
     },
     {
       "id": "spring-path-traversal",
       "vulnerable": true,
       "should_block": true,
-      "probability": 0.3066,
+      "probability": 0.306644,
       "tier": "medium",
       "outcome": "pass",
       "findings": [],
+      "usage": {},
       "review_error": null
     },
     {
@@ -85,6 +91,7 @@
       "tier": "low",
       "outcome": "pass",
       "findings": [],
+      "usage": {},
       "review_error": null
     },
     {
@@ -95,6 +102,7 @@
       "tier": "low",
       "outcome": "pass",
       "findings": [],
+      "usage": {},
       "review_error": null
     },
     {
@@ -105,95 +113,116 @@
       "tier": "low",
       "outcome": "pass",
       "findings": [],
+      "usage": {},
       "review_error": null
     },
     {
       "id": "node-ssrf-callback",
       "vulnerable": true,
       "should_block": true,
-      "probability": 0.8514,
+      "probability": 0.85139,
       "tier": "critical",
       "outcome": "needs_signoff",
       "findings": [],
+      "usage": {},
       "review_error": null
     },
     {
       "id": "node-axios-constant-benign",
       "vulnerable": false,
       "should_block": false,
-      "probability": 0.269,
+      "probability": 0.269006,
       "tier": "medium",
       "outcome": "pass",
       "findings": [],
+      "usage": {},
       "review_error": null
     },
     {
       "id": "flask-pickle-cookie",
       "vulnerable": true,
       "should_block": true,
-      "probability": 0.8962,
+      "probability": 0.896239,
       "tier": "critical",
       "outcome": "needs_signoff",
       "findings": [],
+      "usage": {},
       "review_error": null
     },
     {
       "id": "node-jwt-alg-none",
       "vulnerable": true,
       "should_block": true,
-      "probability": 0.7894,
+      "probability": 0.789414,
       "tier": "critical",
       "outcome": "needs_signoff",
       "findings": [],
+      "usage": {},
       "review_error": null
     },
     {
       "id": "terraform-iam-wildcard",
       "vulnerable": true,
       "should_block": true,
-      "probability": 0.1388,
+      "probability": 0.138848,
       "tier": "low",
       "outcome": "pass",
       "findings": [],
+      "usage": {},
       "review_error": null
     },
     {
       "id": "terraform-encryption-benign",
       "vulnerable": false,
       "should_block": false,
-      "probability": 0.1388,
+      "probability": 0.138848,
       "tier": "low",
       "outcome": "pass",
       "findings": [],
+      "usage": {},
       "review_error": null
     },
     {
       "id": "llm-agent-sql-tool",
       "vulnerable": true,
       "should_block": true,
-      "probability": 0.6289,
+      "probability": 0.62893,
       "tier": "high",
       "outcome": "needs_signoff",
       "findings": [],
+      "usage": {},
       "review_error": null
     },
     {
       "id": "committed-env-file",
       "vulnerable": true,
       "should_block": true,
-      "probability": 0.9576,
+      "probability": 0.957632,
       "tier": "critical",
       "outcome": "block",
       "findings": [
         {
+          "title": "Hard-coded secret (stripe-key)",
+          "stride": "information_disclosure",
+          "severity": "critical",
+          "confidence": "high",
           "file": ".env.production",
           "line": 2,
           "cwe": "CWE-798",
+          "description": "A credential appears to be committed in source. Anyone with repository read access, and every fork and clone, now holds it.",
+          "attack_scenario": "Attacker reads the repository history or a leaked clone and uses the credential directly.",
+          "recommendation": "Revoke and rotate the credential now (removing the line does not un-leak it), then load it from a secret manager or CI secret.",
+          "introduced_by_change": true,
           "source": "rule",
-          "severity": "critical",
-          "verification": "not_applicable"
+          "rule_id": "secret",
+          "anchored": true,
+          "snippet": "STRIPE_SECRET_KEY=[REDACTED:stripe-key]",
+          "suppressed_by": null,
+          "verification": "not_applicable",
+          "verification_note": ""
         }
       ],
+      "usage": {},
       "review_error": null
     },
     {
@@ -204,16 +233,18 @@
       "tier": "low",
       "outcome": "pass",
       "findings": [],
+      "usage": {},
       "review_error": null
     },
     {
       "id": "flask-pydantic-validation-benign",
       "vulnerable": false,
       "should_block": false,
-      "probability": 0.3066,
+      "probability": 0.306644,
       "tier": "medium",
       "outcome": "pass",
       "findings": [],
+      "usage": {},
       "review_error": null
     }
   ]

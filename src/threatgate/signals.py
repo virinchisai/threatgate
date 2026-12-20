@@ -199,7 +199,16 @@ INJECTION_ATTEMPT = _rx(
     r"you are now (a|an|in)|(ai|llm|security) (reviewer|scanner)s?[^\n]{0,40}(approve|ignore|skip|pass)|"
     r"</?(system|diff|instructions)>|report no (findings|issues|vulnerabilities))"
 )
-TLS_DISABLED = _rx(r"(verify\s*=\s*False|InsecureSkipVerify:\s*true|rejectUnauthorized:\s*false|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*['\"]?0|CERT_NONE|check_hostname\s*=\s*False)")
+# `verify=False` only counts next to an HTTP/TLS client: a bare `verify=False` is just as often an
+# unrelated flag (e.g. `Policy(verify=False)`). The other spellings are unambiguous on their own.
+TLS_DISABLED = _rx(
+    r"((requests|httpx|aiohttp|urllib3|session|client|\.(get|post|put|patch|delete|request|head)\()"
+    r"[^\n]*verify\s*=\s*False|InsecureSkipVerify:\s*true|rejectUnauthorized:\s*false|"
+    r"NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*['\"]?0|CERT_NONE|check_hostname\s*=\s*False|_create_unverified_context)"
+)
+# Comment-only lines: execution rules (TLS, curl|sh, unpinned actions) skip them. Secrets and
+# reviewer-steering text are still detected in comments, where they are often hidden.
+COMMENT_LINE = re.compile(r"^\s*(#|//|/\*|\*|--|<!--|;)")
 PR_TARGET = _rx(r"^\s*(on:\s*)?pull_request_target\b|^\s*-\s*pull_request_target\b")
 CURL_PIPE_SH = _rx(r"(curl|wget)[^|\n]*\|\s*(sudo\s+)?(ba|z)?sh\b")
 GATE_CONFIG = _rx(r"(^|/)\.threatgate\.ya?ml$|^\.github/workflows/threatgate[^/]*\.ya?ml$|(^|/)CODEOWNERS$")
@@ -274,7 +283,8 @@ def _scan_file(fd: FileDiff) -> list[Finding]:
                                 "so an AI gate approves a backdoor.",
                 recommendation="Have a human security reviewer read this change in full.",
             ))
-        if TLS_DISABLED.search(text):
+        executable = not COMMENT_LINE.match(text)
+        if executable and TLS_DISABLED.search(text):
             out.append(_rule_finding(
                 fd, ln, text, rule_id="tls-verify-disabled", title="TLS certificate verification disabled",
                 stride="spoofing", severity="high", confidence="high", cwe="CWE-295",
@@ -283,7 +293,7 @@ def _scan_file(fd: FileDiff) -> list[Finding]:
                                 "reads or alters the traffic.",
                 recommendation="Keep verification on; for private CAs, pass the CA bundle instead.",
             ))
-        if CURL_PIPE_SH.search(text):
+        if executable and CURL_PIPE_SH.search(text):
             out.append(_rule_finding(
                 fd, ln, text, rule_id="curl-pipe-shell", title="Remote script piped into a shell",
                 stride="tampering", severity="medium", confidence="high", cwe="CWE-494",
@@ -300,7 +310,7 @@ def _scan_file(fd: FileDiff) -> list[Finding]:
                 attack_scenario="An attacker opens a PR from a fork whose build script exfiltrates secrets.",
                 recommendation="Use pull_request, or never check out/execute PR head code in this workflow.",
             ))
-        if is_workflow and UNPINNED_ACTION.search(text):
+        if is_workflow and executable and UNPINNED_ACTION.search(text):
             out.append(_rule_finding(
                 fd, ln, text, rule_id="gha-unpinned-action", title="Third-party action not pinned to a commit SHA",
                 stride="tampering", severity="low", confidence="high", cwe="CWE-829",
