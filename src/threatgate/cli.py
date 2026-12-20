@@ -118,7 +118,10 @@ def cmd_review(args: argparse.Namespace) -> int:
 
 def cmd_eval(args: argparse.Namespace) -> int:
     cases = load_corpus(args.corpus)
-    policy = _apply_overrides(Policy.load(args.config), args)
+    # Corpus cases stand for other people's repositories: never apply this repository's own
+    # .threatgate.yml (its ignore list would silently drop case files). Neutral defaults unless
+    # a config is given explicitly.
+    policy = _apply_overrides(Policy.load(args.config) if args.config else Policy(), args)
     policy.cache_dir = None if args.no_cache else (policy.cache_dir or ".threatgate-cache")
     if args.shard:
         k, n = (int(x) for x in args.shard.split("/"))
@@ -147,7 +150,7 @@ def cmd_eval(args: argparse.Namespace) -> int:
 
 def cmd_calibrate(args: argparse.Namespace) -> int:
     cases = load_corpus(args.corpus)
-    data = [(assess(c.changes()).extraction.features, c.vulnerable) for c in cases]
+    data = [(assess(c.changes()).extraction.features, c.vulnerable) for c in cases]  # no repo policy applied
     model = fit(data, RiskModel(params=dict(PRIORS)), strength=args.strength)
     Path(args.out).write_text(model.to_json())
     print(f"wrote {args.out}: {model.provenance}")

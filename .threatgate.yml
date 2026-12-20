@@ -17,10 +17,21 @@ cache_dir: .threatgate-cache # content-addressed response cache (local re-runs a
 ignore_paths:             # added to built-in ignores (minified js, images, vendor/)
   - "docs/*"
   - "*.md"
+  # threatgate is a security scanner: its fixtures and labelled eval data contain vulnerable
+  # code ON PURPOSE (that is what the detectors are tested against) and never ship. Reviewing
+  # them only produces findings about the test data. Trade-off: test code itself goes unreviewed.
+  - "tests/*"
+  - "evals/*"
 
 # Accepted risks need an owner, a reason and an expiry. When one expires, the
 # finding blocks again and the report says so.
-accepted_risks: []
+accepted_risks:
+  # The TLS rule's own source line contains the patterns it detects (e.g. `_create_unverified_context`).
+  # The fingerprint covers the line's text, so editing that line re-opens the finding for review.
+  - fingerprint: 8ebdfdd7546ea48b
+    reason: "Detector regex in src/threatgate/signals.py, not a TLS call"
+    owner: "@virinchisai"
+    expires: 2027-06-30
 #  - fingerprint: 3f9a1c0d2b7e4a61
 #    reason: Internal-only admin tool behind VPN; replacing in Q1
 #    owner: "@security-team"
