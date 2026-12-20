@@ -31,7 +31,11 @@ class AcceptedRisk:
 
 @dataclass
 class Policy:
-    model: str = "claude-opus-5-5"
+    provider: str = "anthropic"        # anthropic (Claude API) | ollama (local open model, free)
+    model: str = "claude-opus-5-5"     # model when provider is anthropic
+    local_model: str = "qwen2.5-coder:7b"  # model when provider is ollama
+    ollama_url: str = "http://127.0.0.1:11434"
+    ai_role: str = "gate"              # gate: AI findings can block | advisory: they escalate to sign-off
     block_on: str = "high"             # lowest severity that blocks a merge
     min_confidence: str = "medium"     # findings below this are shown but never block
     signoff_tier: str = "high"         # risk tier at/above which a human security reviewer must approve
@@ -60,8 +64,9 @@ class Policy:
             return cls()
         data: dict[str, Any] = yaml.safe_load(Path(path).read_text()) or {}
         p = cls()
-        keys = ("model", "block_on", "min_confidence", "signoff_tier", "on_error", "verify", "max_request_chars",
-                "max_batches", "context_budget_chars", "cache_dir", "risk_model", "use_fallbacks")
+        keys = ("provider", "model", "local_model", "ollama_url", "ai_role", "block_on", "min_confidence",
+                "signoff_tier", "on_error", "verify", "max_request_chars", "max_batches", "context_budget_chars",
+                "cache_dir", "risk_model", "use_fallbacks")
         unknown = set(data) - set(keys) - {"ignore_paths", "accepted_risks"}
         if unknown:
             raise ValueError(f"unknown policy keys: {sorted(unknown)}")
@@ -91,9 +96,18 @@ class Policy:
             raise ValueError(f"signoff_tier must be one of {[*TIER_RANK, 'never']}")
         if self.on_error not in ("block", "warn"):
             raise ValueError("on_error must be 'block' or 'warn'")
+        if self.provider not in ("anthropic", "ollama"):
+            raise ValueError("provider must be 'anthropic' or 'ollama'")
+        if self.ai_role not in ("gate", "advisory"):
+            raise ValueError("ai_role must be 'gate' or 'advisory'")
+
+    @property
+    def active_model(self) -> str:
+        return self.local_model if self.provider == "ollama" else self.model
 
 
 _FIELD_TYPES: dict[str, type | tuple[type, ...]] = {
+    "provider": str, "local_model": str, "ollama_url": str, "ai_role": str,
     "model": str, "block_on": str, "min_confidence": str, "signoff_tier": str, "on_error": str,
     "verify": bool, "use_fallbacks": bool, "max_request_chars": int, "max_batches": int,
     "context_budget_chars": int, "cache_dir": (str, type(None)), "risk_model": (str, type(None)),
@@ -132,11 +146,11 @@ def apply_accepted_risks(findings: list[Finding], policy: Policy, today: dt.date
     return expired
 
 
-def is_blocking(f: Finding, policy: Policy) -> bool:
-    """A finding blocks when it is active, at/above the severity and confidence bars, located in
-    the diff (AI findings), and not refuted or left uncertain by verification. Verification can
-    only lower a finding's standing: an unverified finding (verification off, or the verifier
-    failed) blocks on its own merits, so a verifier outage never opens the gate."""
+def would_block(f: Finding, policy: Policy) -> bool:
+    """Evidence test, independent of who may block: active, at/above the severity and confidence
+    bars, located in the diff (AI findings), and not refuted or left uncertain by verification.
+    Verification can only lower a finding's standing: an unverified finding (verification off,
+    or the verifier failed) counts on its own merits, so a verifier outage never opens the gate."""
     if f.suppressed_by is not None:
         return False
     if SEVERITY_RANK[f.severity] < SEVERITY_RANK[policy.block_on]:
@@ -146,29 +160,43 @@ def is_blocking(f: Finding, policy: Policy) -> bool:
     return not (f.source == "ai" and (not f.anchored or f.verification in ("refuted", "uncertain")))
 
 
+def is_blocking(f: Finding, policy: Policy) -> bool:
+    """Rule findings always may block. AI findings block only when the AI is the gate; in the
+    advisory role (e.g. a small local model) they escalate to human sign-off instead."""
+    return would_block(f, policy) and (f.source == "rule" or policy.ai_role == "gate")
+
+
 def decide(findings: list[Finding], tier: str, signoff_reasons: list[str], policy: Policy, *,
            review_error: str | None = None, today: dt.date | None = None) -> Decision:
     """Outcome by precedence (block > needs_signoff > pass); reasons are always complete, so a
     blocked change still lists everything a reviewer should look at."""
     expired = apply_accepted_risks(findings, policy, today)
     blocking = [f for f in findings if is_blocking(f, policy)]
+    advisory = [f for f in findings if f.source == "ai" and would_block(f, policy) and not is_blocking(f, policy)]
     uncertain = [f for f in findings if f.verification == "uncertain" and f.suppressed_by is None
                  and SEVERITY_RANK[f.severity] >= SEVERITY_RANK[policy.block_on]]
+    advisory_role = policy.ai_role == "advisory"
 
     block_reasons: list[str] = []
     if blocking:
         block_reasons.append(f"{len(blocking)} finding(s) at or above '{policy.block_on}' severity")
-    if review_error and policy.on_error == "block":
+    if review_error and policy.on_error == "block" and not advisory_role:
         block_reasons.append(f"AI security review did not complete: {review_error}")
 
     signoff = list(signoff_reasons)
     if policy.signoff_tier != "never" and TIER_RANK[tier] >= TIER_RANK[policy.signoff_tier]:
         signoff.insert(0, f"risk tier '{tier}' requires security sign-off")
+    if advisory:
+        signoff.append(f"{len(advisory)} AI finding(s) at or above '{policy.block_on}' "
+                       "(advisory AI: a human decides)")
     if uncertain:
         signoff.append(f"{len(uncertain)} finding(s) the verifier could neither confirm nor refute")
+    if review_error and advisory_role:
+        # The AI is not the gate, so its failure cannot open or close it: a human looks instead.
+        signoff.append(f"advisory AI review did not complete: {review_error}")
 
     notes = [f"accepted risk {r.fingerprint} (owner {r.owner}) expired on {r.expires.isoformat()}" for r in expired]
-    if review_error and policy.on_error != "block":
+    if review_error and policy.on_error != "block" and not advisory_role:
         notes.append(f"AI security review did not complete (on_error=warn): {review_error}")
 
     outcome = "block" if block_reasons else "needs_signoff" if signoff else "pass"

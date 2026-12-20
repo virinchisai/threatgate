@@ -17,9 +17,10 @@ class FakeBackend:
     """Scripted LLM backend. ``handler`` maps a request to a payload dict (or raises LLMError)."""
 
     def __init__(self, handler: Callable[[JSONRequest], dict[str, Any]], model: str = "claude-opus-5-5",
-                 served_by: str | None = None) -> None:
+                 served_by: str | None = None, input_budget_chars: int | None = None) -> None:
         self.handler = handler
         self.model = model
+        self.input_budget_chars = input_budget_chars
         self.served_by = served_by or model
         self.requests: list[JSONRequest] = []
 

@@ -1,5 +1,8 @@
 # threatgate policy. Every field is optional; values shown are the defaults unless noted.
-model: claude-opus-5-5
+provider: anthropic        # anthropic (Claude API) | ollama (free local model). CI picks via THREATGATE_MODE
+model: claude-opus-5-5     # model when provider is anthropic
+local_model: qwen2.5-coder:7b  # model when provider is ollama
+ai_role: gate             # gate: AI findings can block | advisory: they escalate to human sign-off
 block_on: high            # lowest severity that blocks merge: critical | high | medium | low | info
 min_confidence: medium    # findings below this confidence are reported but never block
 signoff_tier: high        # risk tier at/above which a human security reviewer must approve (or: never)
@@ -14,10 +17,21 @@ cache_dir: .threatgate-cache # content-addressed response cache (local re-runs a
 ignore_paths:             # added to built-in ignores (minified js, images, vendor/)
   - "docs/*"
   - "*.md"
+  # threatgate is a security scanner: its fixtures and labelled eval data contain vulnerable
+  # code ON PURPOSE (that is what the detectors are tested against) and never ship. Reviewing
+  # them only produces findings about the test data. Trade-off: test code itself goes unreviewed.
+  - "tests/*"
+  - "evals/*"
 
 # Accepted risks need an owner, a reason and an expiry. When one expires, the
 # finding blocks again and the report says so.
-accepted_risks: []
+accepted_risks:
+  # The TLS rule's own source line contains the patterns it detects (e.g. `_create_unverified_context`).
+  # The fingerprint covers the line's text, so editing that line re-opens the finding for review.
+  - fingerprint: 8ebdfdd7546ea48b
+    reason: "Detector regex in src/threatgate/signals.py, not a TLS call"
+    owner: "@virinchisai"
+    expires: 2027-06-30
 #  - fingerprint: 3f9a1c0d2b7e4a61
 #    reason: Internal-only admin tool behind VPN; replacing in Q1
 #    owner: "@security-team"

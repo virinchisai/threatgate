@@ -145,6 +145,19 @@ fallback (`fallbacks: "default"`) is on: a security reviewer must discuss attack
 classifier declining a legitimate review should re-route rather than fail the gate. When a fallback
 model serves a review, the report says so.
 
+### 3.7 Local open models (free mode)
+`OllamaBackend` runs an open model on the CI runner. Three properties keep it honest:
+
+- **No silent truncation.** Ollama drops prompt tokens beyond `num_ctx` without an error. The backend
+  publishes an input budget, the pipeline sizes requests to it (70% diff, 30% context; verification
+  sends only the files its findings cite), and any response whose prompt filled the window is
+  rejected, because a review of a truncated diff looks clean.
+- **Pinned weights.** The served model name carries its content digest (`qwen2.5-coder:7b@abcdef012345`),
+  so reports, the cache key and the eval record exactly which weights ran.
+- **Advisory by default.** `ai_role: advisory` turns AI findings that would block into sign-off
+  reasons, and an AI failure into "a human looks". Rules still block. Whether a local model may ever
+  gate is an empirical question for `eval-local`, not a default.
+
 ## 4. Threat model of threatgate itself
 
 The gate is a security control, and its input is attacker-controlled, so it gets the same treatment.
@@ -155,6 +168,7 @@ The gate is a security control, and its input is attacker-controlled, so it gets
 | Tampering | PR edits `.threatgate.yml` to loosen its own review (e.g. `block_on: critical`, `ignore_paths: ["*"]`) | The workflow loads policy from the **base** commit. Changes to policy, the gate's workflow or CODEOWNERS raise `gate-config-change` → sign-off | None for the PR itself. The change takes effect on merge, after a human signs off. |
 | Tampering | PR edits the workflow file to skip the job (`pull_request` runs the PR's workflow) | `gate-config-change` → sign-off. Make the check **required** in branch protection, and put `.github/` under CODEOWNERS with required review | Depends on branch protection being configured; documented as a deployment requirement. |
 | Tampering | Poisoned response cache returns a "clean" verdict | CI runs `--no-cache`; the cache is for local runs only | Integrity is chosen over cost in CI. Re-enable only with a cache keyed and scoped per trusted branch. |
+| Tampering | Poisoned cached model weights in local mode | Ollama blobs are content-addressed; Actions caches written by a PR are scoped to that PR's ref, so they can't reach `main` or other PRs; the served digest is recorded in every report | A compromised upstream model tag. Pin `THREATGATE_LOCAL_MODEL` to a digest-specific tag you have reviewed. |
 | Spoofing | Attacker posts a fake "✅ Pass" comment with the report marker | The sticky-comment step only matches comments by `github-actions[bot]`. The required status check, not the comment, is authoritative | None material. |
 | Info. disclosure | Secrets in the diff sent to an external API or echoed in reports | Redacted before any request; reports store only redacted snippets; tests assert no key material in prompts or reports | Novel secret formats the patterns miss. Generic patterns are skipped in test paths (a measured false-positive source); provider-format keys are not. |
 | Info. disclosure | Fork PRs exfiltrate `ANTHROPIC_API_KEY` | `pull_request`, never `pull_request_target`; forks get no secrets and the review fails closed | Maintainer must re-run after reading the change. |

@@ -1,0 +1,100 @@
+# Measure the free local-model reviewer on the labelled corpora, on GitHub's free runners.
+# Run manually: Actions > eval-local > Run workflow. Cases are sharded across parallel jobs
+# (a CPU-only 7B model needs minutes per change), then merged into one report.
+name: eval-local
+
+on:
+  workflow_dispatch:
+    inputs:
+      corpus:
+        description: "Which labelled set to evaluate"
+        type: choice
+        options: [holdout, corpus]
+        default: holdout
+      model:
+        description: "Ollama model"
+        type: string
+        default: qwen2.5-coder:7b
+      shards:
+        description: "Parallel jobs"
+        type: choice
+        options: ["4", "6", "8", "12"]
+        default: "6"
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - id: plan
+        env:
+          SHARDS: ${{ inputs.shards }}
+        run: echo "shards=$(python3 -c 'import json,os; print(json.dumps(list(range(int(os.environ["SHARDS"])))))')" >> "$GITHUB_OUTPUT"
+
+  eval:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    env:
+      CORPUS: ${{ inputs.corpus }}
+      LOCAL_MODEL: ${{ inputs.model }}
+      SHARDS: ${{ inputs.shards }}
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.ollama/models
+          key: ollama-models-${{ inputs.model }}-v1
+      - run: .github/scripts/setup-ollama.sh "$LOCAL_MODEL"
+      - name: Evaluate shard
+        run: |
+          threatgate eval --ai --provider ollama --model "$LOCAL_MODEL" --ai-role advisory --no-cache \
+            --corpus "evals/$CORPUS" --shard "$SHARD/$SHARDS" \
+            --json-out "shard-$SHARD.json" --out "shard-$SHARD.md" || true
+          test -s "shard-$SHARD.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shard-${{ matrix.shard }}
+          path: shard-${{ matrix.shard }}.*
+
+  report:
+    needs: eval
+    runs-on: ubuntu-latest
+    env:
+      CORPUS: ${{ inputs.corpus }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: shard-*
+          merge-multiple: true
+      - name: Merge shards into one report
+        run: |
+          threatgate eval --corpus "evals/$CORPUS" --from-results shard-*.json \
+            --out "local-$CORPUS.md" --json-out "local-$CORPUS.json"
+          cat "local-$CORPUS.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: local-model-eval-${{ inputs.corpus }}
+          path: local-${{ inputs.corpus }}.*

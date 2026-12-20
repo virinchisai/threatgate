@@ -70,3 +70,14 @@ def test_cli_review_from_git(tmp_path, monkeypatch, capsys):
     assert main(["review", "--offline", "--base", "main", "--head", "feature", "--print"]) == 1
     assert "TLS certificate verification disabled" in capsys.readouterr().out
     assert main(["review", "--offline", "--base", "nope", "--head", "feature"]) == 3
+
+
+def test_eval_ignores_the_repositorys_own_policy(tmp_path, monkeypatch):
+    """A cwd .threatgate.yml that ignores tests/* must not drop corpus case files."""
+    from conftest import ROOT
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".threatgate.yml").write_text('ignore_paths: ["tests/*", "*.md", "app/*"]\n')
+    out = tmp_path / "r.json"
+    main(["eval", "--corpus", str(ROOT / "evals" / "corpus"), "--no-loocv", "--json-out", str(out)])
+    cases = {c["id"]: c for c in json.loads(out.read_text())["per_case"]}
+    assert cases["sqli-fstring"]["tier"] != "low"  # app/search.py was not ignored

@@ -60,6 +60,19 @@ make calibrate                                  # refit the risk model on evals/
 - It keeps one sticky PR comment (matched by bot author, so it can't be spoofed), uploads SARIF, labels
   `security-signoff-required`, and enforces the decision.
 
+**Modes** (repository variable `THREATGATE_MODE`, Settings → Secrets and variables → Actions → Variables):
+
+| Mode | AI reviewer | Cost | AI findings |
+|---|---|---|---|
+| unset / `online` | Claude (Opus 5.5) | API credits | can block |
+| `local` | open model on the runner via Ollama (default `qwen2.5-coder:7b`; override with variable `THREATGATE_LOCAL_MODEL`) | free | **advisory**: escalate to human sign-off, never block |
+| `offline` | none | free | n/a |
+
+Local mode installs a pinned, checksum-verified Ollama, caches the model weights between runs, and
+pins the exact weights in every report (`model@digest`). A small CPU model is slower and weaker
+than Claude, which is why its findings escalate rather than block. Measure it before relying on
+it: **Actions → eval-local → Run workflow** scores it on the labelled sets in parallel free jobs.
+
 **Offline mode (no API credits needed):** set the repository variable `THREATGATE_MODE=offline`
 (Settings → Secrets and variables → Actions → Variables). The gate then runs rule checks and risk
 scoring only: secrets, disabled TLS, risky CI triggers and edits to the gate itself still block, and
