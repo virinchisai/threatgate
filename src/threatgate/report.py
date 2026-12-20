@@ -68,7 +68,12 @@ def _finding_details(f: Finding) -> list[str]:
 
 def to_markdown(r: PipelineResult) -> str:
     a = r.assessment
-    out = [COMMENT_MARKER, "## 🛡️ Security review and threat model", "", OUTCOME[r.decision.outcome]]
+    out = [COMMENT_MARKER, "## 🛡️ Security review and threat model", ""]
+    if r.offline:
+        out += ["> ℹ️ **Offline mode:** rule checks and risk scoring only. No AI review or threat model ran, "
+                "so issues the rules don't pattern-match (injection, SSRF, missing authorization, ...) "
+                "are not checked. Unset `THREATGATE_MODE` to turn the AI review back on.", ""]
+    out += [OUTCOME[r.decision.outcome]]
     out += [f"- {reason}" for reason in r.decision.reasons]
     skipped = len(a.extraction.skipped_files)
     out += ["", f"**Risk:** P(security-relevant) = **{a.probability:.2f}** → tier `{a.tier}` "
@@ -192,7 +197,8 @@ def to_sarif(r: PipelineResult) -> dict[str, Any]:
         "runs": [{"tool": {"driver": {"name": "threatgate", "version": __version__,
                                       "rules": list(rules.values())}},
                   "results": results,
-                  "properties": {"promptVersion": PROMPT_VERSION}}],
+                  "properties": {"promptVersion": PROMPT_VERSION,
+                                 "mode": "offline" if r.offline else "online"}}],
     }
 
 
@@ -206,6 +212,7 @@ def to_json(r: PipelineResult) -> dict[str, Any]:
                   "context_snippets": r.review.context_snippets, "notes": r.review.notes}
     return {
         "version": __version__,
+        "mode": "offline" if r.offline else "online",
         "prompt_version": PROMPT_VERSION,
         "decision": {"outcome": r.decision.outcome, "reasons": r.decision.reasons},
         "risk": {

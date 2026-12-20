@@ -91,3 +91,12 @@ def test_policy_types_are_strict(tmp_path, text, match):
     cfg.write_text(text)
     with pytest.raises(ValueError, match=match):
         Policy.load(cfg)
+
+
+def test_offline_mode_is_stated_in_every_output(example_changes):
+    from threatgate.pipeline import run as run_pipeline
+    r = run_pipeline(example_changes, Policy(), None)
+    assert "Offline mode" in to_markdown(r)
+    assert to_json(r)["mode"] == "offline" and to_sarif(r)["runs"][0]["properties"]["mode"] == "offline"
+    online = run_pipeline(example_changes, Policy(), FakeBackend(scripted(review_payload())))
+    assert "Offline mode" not in to_markdown(online) and to_json(online)["mode"] == "online"
