@@ -9,8 +9,8 @@ on:
       corpus:
         description: "Which labelled set to evaluate"
         type: choice
-        options: [holdout, corpus]
-        default: holdout
+        options: [real-holdout, real-dev, corpus, holdout]
+        default: real-holdout
       model:
         description: "Ollama model"
         type: string
@@ -63,8 +63,13 @@ jobs:
       - run: .github/scripts/setup-ollama.sh "$LOCAL_MODEL"
       - name: Evaluate shard
         run: |
+          case "$CORPUS" in
+            real-dev) corpus_args=(--corpus evals/real --split dev) ;;
+            real-holdout) corpus_args=(--corpus evals/real --split holdout) ;;
+            *) corpus_args=(--corpus "evals/$CORPUS") ;;
+          esac
           threatgate eval --ai --provider ollama --model "$LOCAL_MODEL" --ai-role advisory --no-cache \
-            --corpus "evals/$CORPUS" --shard "$SHARD/$SHARDS" \
+            "${corpus_args[@]}" --shard "$SHARD/$SHARDS" \
             --json-out "shard-$SHARD.json" --out "shard-$SHARD.md" || true
           test -s "shard-$SHARD.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -91,7 +96,12 @@ jobs:
           merge-multiple: true
       - name: Merge shards into one report
         run: |
-          threatgate eval --corpus "evals/$CORPUS" --from-results shard-*.json \
+          case "$CORPUS" in
+            real-dev) corpus_args=(--corpus evals/real --split dev) ;;
+            real-holdout) corpus_args=(--corpus evals/real --split holdout) ;;
+            *) corpus_args=(--corpus "evals/$CORPUS") ;;
+          esac
+          threatgate eval "${corpus_args[@]}" --from-results shard-*.json \
             --out "local-$CORPUS.md" --json-out "local-$CORPUS.json"
           cat "local-$CORPUS.md" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

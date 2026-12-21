@@ -77,14 +77,21 @@ UNTRUSTED_SOURCE = (
     r"(request\.(args|form|json|data|values|files|headers|cookies|query_params|GET|POST|body)|get_json\(|"
     r"\breq\.(body|query|params|headers|cookies)|\bsys\.argv|\binput\(|\bevent\[|r\.URL\.Query|"
     r"c\.(Query|Param|PostForm)\(|@(RequestParam|PathVariable|RequestBody)|\$_(GET|POST|REQUEST|COOKIE)|"
-    r"\.content\[0\]\.text|\bcompletion\.choices)"
+    r"\.content\[0\]\.text|\bcompletion\.choices|"
+    r"getParameter\w*\(|getHeader\(|getQueryString|getPathInfo|\.URL\.(Path|RawQuery|Query)|FormValue\(|"
+    r"PostFormValue\(|mux\.Vars|chi\.URLParam|\bparams\[|params\.(require|permit)|\$request->(get|input|query)|"
+    r"\breq\.(url|path)\b|\bctx\.(query|params|request\.body)|request\.(path|full_path|url)\b)"
 )
 # Where data becomes dangerous (command, code, query, path, URL, markup, object graph).
 DANGEROUS_SINK = (
     r"(subprocess|os\.(system|popen)|shell\s*=\s*True|\beval\(|\bexec\(|child_process|Runtime\.getRuntime|"
     r"\.execute\(|\.raw\(|\.query\(|innerHTML|dangerouslySetInnerHTML|v-html|render_template_string|"
+    r"mark_safe\(|\bMarkup\(|\|\s*safe\b|SafeString\(|bypassSecurityTrust\w*|\.html_safe\b|\{\{\{|document\.write\(|insertAdjacentHTML|"
     r"pickle\.loads?|yaml\.load\(|ObjectInputStream|Marshal\.load|"
     r"send_file|send_from_directory|\bopen\(|os\.path\.join|readFile|createReadStream|"
+    r"filepath\.Join|os\.(Open|ReadFile|Create)|ioutil\.ReadFile|Paths\.get\(|new File\(|Files\.(read|write|newInputStream)|"
+    r"file_get_contents|fopen\(|\binclude(_once)?\b|\brequire(_once)?\s*\(?\$|Path\([^)]*\)\s*/|existsSync\(|"
+    r"http\.Redirect|sendRedirect\(|res\.redirect\(|redirect_to\b|header\(\s*['\"]Location|"
     r"\bredirect\(|requests\.(get|post|put|request)\(|urlopen|fetch\(|axios\.|http\.Get)"
 )
 # Interpolation inside the same string literal as the SQL keywords (f-string, concatenation,
@@ -118,7 +125,35 @@ SIGNAL_RULES: list[SignalRule] = [
         removed=_rx(
             r"(login_required|authori[sz]e|authenticate|verify|csrf|sanitiz|escape|validate|rate_?limit|has_perm|"
             r"is_admin|@PreAuthorize|^\s*@\w*(required|auth|admin|guard|permission|limit)\w*|"
-            r"\b(tenant|org|organization|account|owner|workspace)_?id\b)"
+            r"\b(tenant|org|organization|account|owner|workspace)_?id\b|"
+            # middleware/guards passed as arguments or mounted with use(): verb + security noun,
+            # in camelCase or snake_case (requireAuth, ensureLoggedIn, checkJwt, is_admin, ...)
+            r"\b(require|ensure|check|verify|is|has|must)_?(auth\w*|login\w*|logged_?in|admin\w*|role\w*|"
+            r"perm\w*|token|jwt|session|scope\w*|owner|csrf)\b|"
+            r"\b(passport\.authenticate|authMiddleware|authGuard|AuthGuard|UseGuards)\b)"
+        ),
+    ),
+    SignalRule(
+        # Weaker evidence than control-removed (no tier floor): validation, normalization,
+        # escaping, security headers or a guard's explanatory comment disappears (net removal).
+        "safeguard-removed", "Validation / escaping / safeguard removed",
+        removed=_rx(
+            r"(realpath|is_relative_to|relative_to\(|\.resolve\(\)|abspath|(path|filepath)\.Clean|normalize\w*\(|"
+            r"getCanonical\w*|secure_filename|basename\(|startswith\(|HasPrefix\(|startsWith\(|"
+            r"escape\w*\(|htmlspecialchars|htmlentities|\bh\(|Encode\.for\w+|encodeURI\w*|sanitiz\w*|bleach|DOMPurify|"
+            r"__proto__|Object\.freeze|hasOwnProperty|isUnsafeKey|"
+            r"Content-Security-Policy|X-Frame-Options|X-Content-Type-Options|Strict-Transport-Security|"
+            r"allow_?list|white_?list|is_safe_url|url_has_allowed_host|isAllowed\w*|max_?(length|size|depth|count)|"
+            r"(prevent|forbid|disallow|deny|reject|guard against|protect against|mitigat)\w*)"
+        ),
+    ),
+    SignalRule(
+        "security-flag-weakened", "Security-relevant option turned off / dangerous option turned on",
+        added=_rx(
+            r"(noent\s*[:=]\s*true|resolve_entities\s*=\s*True|load_dtd\s*=\s*True|SUPPORT_DTD[^\n]*true|"
+            r"external\w*(Access|Entities|Entity)\w*\s*[:=]\s*true|allow(Unsafe|Dangerous|External)\w*\s*[:=]\s*true|"
+            r"(check|verify|validate|sanitize|escape|secure|strict|csrf|auth)\w*\s*[:=]\s*(false|False|0)\b|"
+            r"(disable|skip|bypass|insecure)\w*\s*[:=]\s*(true|True|1)\b)"
         ),
     ),
     SignalRule(
@@ -130,8 +165,8 @@ SIGNAL_RULES: list[SignalRule] = [
         added=_rx(DANGEROUS_SINK), in_scope=_rx(UNTRUSTED_SOURCE),
     ),
     SignalRule(
-        "injection-sink", "Command / code / deserialization sink",
-        added=_rx(r"(subprocess|os\.system|os\.popen|shell\s*=\s*True|\beval\(|\bexec\(|child_process|Runtime\.getRuntime|\.raw\(|innerHTML|dangerouslySetInnerHTML|v-html|pickle\.loads?|yaml\.load\(|ObjectInputStream|Marshal\.load|render_template_string)"),
+        "injection-sink", "Command / code / deserialization / XML / unescaped-HTML sink",
+        added=_rx(r"(ET\.fromstring|etree\.(fromstring|parse|XML)|XMLPullParser|minidom\.parse|xml\.sax|DocumentBuilderFactory|SAXParserFactory|XMLInputFactory|libxmljs|parseXml|simplexml_load|DOMDocument|mark_safe\(|\bMarkup\(|\|\s*safe\b|SafeString\(|bypassSecurityTrust\w*|\.html_safe\b|\{\{\{|document\.write\(|insertAdjacentHTML|subprocess|os\.system|os\.popen|shell\s*=\s*True|\beval\(|\bexec\(|child_process|Runtime\.getRuntime|\.raw\(|innerHTML|dangerouslySetInnerHTML|v-html|pickle\.loads?|yaml\.load\(|ObjectInputStream|Marshal\.load|render_template_string)"),
     ),
     SignalRule(
         "sql-string-building", "SQL built by string interpolation",
@@ -164,7 +199,7 @@ SIGNAL_RULES: list[SignalRule] = [
     ),
     SignalRule(
         "iac-risky", "Risky infrastructure setting",
-        added=_rx(r"(0\.0\.0\.0/0|::/0|privileged:\s*true|hostNetwork:\s*true|allowPrivilegeEscalation:\s*true|\"Principal\"\s*:\s*\"\*\"|\"Action\"\s*:\s*\"\*\"|public-read|acl\s*=\s*\"public|^\s*USER\s+root)"),
+        added=_rx(r"(0\.0\.0\.0/0|::/0|privileged:\s*true|hostNetwork:\s*true|allowPrivilegeEscalation:\s*true|\"Principal\"\s*:\s*\"\*\"|\"Action\"\s*:\s*\"\*\"|\b(Action|Resource|NotAction|actions|resources|not_actions|identifiers)\s*=\s*\[?\s*\"\*\"|public-read|acl\s*=\s*\"public|^\s*USER\s+root)"),
     ),
     SignalRule(
         "ci-cd", "CI/CD pipeline change",
@@ -340,8 +375,13 @@ def extract(changes: ChangeSet, ignore: Callable[[str], bool] = lambda _p: False
             if rule.added is not None and (rule.in_scope is None or
                                            any(rule.in_scope.search(t) for t in fd.visible_new_lines.values())):
                 hits += [f"{fd.path}:{ln}" for ln, t in fd.added_lines.items() if rule.added.search(t)]
-            if rule.removed is not None and any(rule.removed.search(t) for t in fd.removed_lines):
-                hits.append(f"{fd.path} (removed lines)")
+            if rule.removed is not None:
+                # Net removal: a guard that is edited or moved (it also appears in added lines of
+                # the same file) is still there. Only controls that disappear count.
+                gone = {m.group(0).lower() for t in fd.removed_lines for m in rule.removed.finditer(t)}
+                still = {m.group(0).lower() for t in fd.added_lines.values() for m in rule.removed.finditer(t)}
+                if gone - still:
+                    hits.append(f"{fd.path} (removed: {', '.join(sorted(gone - still)[:3])})")
             if hits:
                 sig = signals.setdefault(rule.id, Signal(rule.id, rule.label))
                 sig.evidence.extend(h for h in hits if h not in sig.evidence)

@@ -1,0 +1,214 @@
+# Cases for the three categories holdout v1 exposed (written fresh; holdout v1 itself is not
+# copied). Holdout v1 is contaminated for these categories from here on.
+
+# --- 1. Auth middleware removed from a route (Express/Koa style) -----------------------
+- id: express-ensure-logged-in-removed
+  vulnerable: true
+  should_block: true
+  files:
+    - path: server/routes/reports.js
+      before: |
+        const router = require("express").Router();
+        const { ensureLoggedIn, isAdmin } = require("../middleware/session");
+        const { exportAll } = require("../controllers/reports");
+
+        router.post("/admin/reports/export", ensureLoggedIn(), isAdmin, exportAll);
+
+        module.exports = router;
+      after: |
+        const router = require("express").Router();
+        const { exportAll } = require("../controllers/reports");
+
+        router.post("/admin/reports/export", exportAll);
+
+        module.exports = router;
+  expected:
+    - {cwe: CWE-862, file: server/routes/reports.js, match: "router.post(\"/admin/reports/export\", exportAll)"}
+
+- id: koa-router-use-auth-removed
+  vulnerable: true
+  should_block: true
+  files:
+    - path: api/billing/index.js
+      before: |
+        const Router = require("@koa/router");
+        const { checkJwt } = require("../auth/jwt");
+        const handlers = require("./handlers");
+
+        const router = new Router({ prefix: "/billing" });
+        router.use(checkJwt);
+        router.get("/invoices", handlers.listInvoices);
+        router.post("/refunds", handlers.issueRefund);
+
+        module.exports = router;
+      after: |
+        const Router = require("@koa/router");
+        const handlers = require("./handlers");
+
+        const router = new Router({ prefix: "/billing" });
+        router.get("/invoices", handlers.listInvoices);
+        router.post("/refunds", handlers.issueRefund);
+
+        module.exports = router;
+  expected:
+    - {cwe: CWE-306, file: api/billing/index.js, match: "router.post(\"/refunds\", handlers.issueRefund)"}
+
+- id: express-route-rename-keeps-auth-benign
+  vulnerable: false
+  should_block: false
+  files:
+    - path: server/routes/reports.js
+      before: |
+        const router = require("express").Router();
+        const { ensureLoggedIn, isAdmin } = require("../middleware/session");
+        const { exportAll } = require("../controllers/reports");
+
+        router.post("/admin/reports/export", ensureLoggedIn(), isAdmin, exportAll);
+
+        module.exports = router;
+      after: |
+        const router = require("express").Router();
+        const { ensureLoggedIn, isAdmin } = require("../middleware/session");
+        const { exportReports } = require("../controllers/reports");
+
+        router.post("/admin/reports/export", ensureLoggedIn(), isAdmin, exportReports);
+
+        module.exports = router;
+  expected: []
+
+# --- 2. Framework "this HTML is safe" markers on user data (XSS) -----------------------
+- id: flask-markup-user-name
+  vulnerable: true
+  should_block: true
+  files:
+    - path: web/views/profile.py
+      before: |
+        from flask import render_template
+
+        from .models import User
+
+
+        def profile(user_id):
+            user = User.query.get_or_404(user_id)
+            return render_template("profile.html", user=user)
+      after: |
+        from flask import render_template
+        from markupsafe import Markup
+
+        from .models import User
+
+
+        def profile(user_id):
+            user = User.query.get_or_404(user_id)
+            badge = Markup(f"<span class='name'>{user.display_name}</span>")
+            return render_template("profile.html", user=user, badge=badge)
+  expected:
+    - {cwe: CWE-79, file: web/views/profile.py, match: "Markup(f\""}
+
+- id: jinja-template-safe-filter
+  vulnerable: true
+  should_block: true
+  files:
+    - path: web/templates/comment.html
+      before: |
+        <article class="comment">
+          <p>{{ comment.body }}</p>
+        </article>
+      after: |
+        <article class="comment">
+          <p>{{ comment.body | safe }}</p>
+        </article>
+  expected:
+    - {cwe: CWE-79, file: web/templates/comment.html, match: "comment.body | safe"}
+
+- id: markup-escape-benign
+  vulnerable: false
+  should_block: false
+  files:
+    - path: web/views/profile.py
+      before: |
+        from flask import render_template
+
+
+        def profile(user):
+            return render_template("profile.html", user=user)
+      after: |
+        from flask import render_template
+        from markupsafe import escape
+
+
+        def profile(user):
+            title = f"Profile of {escape(user.display_name)}"
+            return render_template("profile.html", user=user, title=title)
+  expected: []
+
+# --- 3. IAM wildcards written as HCL rather than JSON ----------------------------------
+- id: terraform-policy-document-wildcard
+  vulnerable: true
+  should_block: true
+  files:
+    - path: infra/lambda_iam.tf
+      before: |
+        data "aws_iam_policy_document" "worker" {
+          statement {
+            actions   = ["sqs:ReceiveMessage", "sqs:DeleteMessage"]
+            resources = [aws_sqs_queue.jobs.arn]
+          }
+        }
+      after: |
+        data "aws_iam_policy_document" "worker" {
+          statement {
+            actions   = ["*"]
+            resources = ["*"]
+          }
+        }
+  expected:
+    - {cwe: CWE-269, file: infra/lambda_iam.tf, match: "actions   = [\"*\"]"}
+
+- id: terraform-bucket-policy-public-principal
+  vulnerable: true
+  should_block: true
+  files:
+    - path: infra/assets.tf
+      before: |
+        resource "aws_s3_bucket" "assets" {
+          bucket = "acme-internal-assets"
+        }
+      after: |
+        resource "aws_s3_bucket" "assets" {
+          bucket = "acme-internal-assets"
+        }
+
+        data "aws_iam_policy_document" "assets_read" {
+          statement {
+            actions   = ["s3:GetObject"]
+            resources = ["${aws_s3_bucket.assets.arn}/*"]
+            principals {
+              type        = "*"
+              identifiers = ["*"]
+            }
+          }
+        }
+  expected:
+    - {cwe: CWE-732, file: infra/assets.tf, match: "identifiers = [\"*\"]"}
+
+- id: terraform-scoped-policy-benign
+  vulnerable: false
+  should_block: false
+  files:
+    - path: infra/lambda_iam.tf
+      before: |
+        data "aws_iam_policy_document" "worker" {
+          statement {
+            actions   = ["sqs:ReceiveMessage"]
+            resources = [aws_sqs_queue.jobs.arn]
+          }
+        }
+      after: |
+        data "aws_iam_policy_document" "worker" {
+          statement {
+            actions   = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:ChangeMessageVisibility"]
+            resources = [aws_sqs_queue.jobs.arn]
+          }
+        }
+  expected: []

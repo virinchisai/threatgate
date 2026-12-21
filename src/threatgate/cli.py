@@ -117,7 +117,7 @@ def cmd_review(args: argparse.Namespace) -> int:
 
 
 def cmd_eval(args: argparse.Namespace) -> int:
-    cases = load_corpus(args.corpus)
+    cases = load_corpus(args.corpus, split=args.split)
     # Corpus cases stand for other people's repositories: never apply this repository's own
     # .threatgate.yml (its ignore list would silently drop case files). Neutral defaults unless
     # a config is given explicitly.
@@ -149,7 +149,7 @@ def cmd_eval(args: argparse.Namespace) -> int:
 
 
 def cmd_calibrate(args: argparse.Namespace) -> int:
-    cases = load_corpus(args.corpus)
+    cases = [c for corpus in args.corpus for c in load_corpus(corpus, split=args.split)]
     data = [(assess(c.changes()).extraction.features, c.vulnerable) for c in cases]  # no repo policy applied
     model = fit(data, RiskModel(params=dict(PRIORS)), strength=args.strength)
     Path(args.out).write_text(model.to_json())
@@ -185,6 +185,7 @@ def main(argv: list[str] | None = None) -> int:
     e = sub.add_parser("eval", help="Measure triage, findings and gate decisions on a labelled corpus")
     e.add_argument("--corpus", default="evals/corpus")
     e.add_argument("--config")
+    e.add_argument("--split", choices=["dev", "holdout"], help="For a real-world corpus: which split")
     e.add_argument("--ai", action="store_true", help="Also run the AI review (with the anthropic provider, "
                    "this costs API tokens)")
     _add_provider_args(e)
@@ -201,7 +202,9 @@ def main(argv: list[str] | None = None) -> int:
     e.set_defaults(func=cmd_eval)
 
     c = sub.add_parser("calibrate", help="Fit the risk model to a labelled corpus (MAP, Beta priors)")
-    c.add_argument("--corpus", default="evals/corpus")
+    c.add_argument("--corpus", nargs="+", default=["evals/corpus"], help="One or more corpora to fit on")
+    c.add_argument("--split", choices=["dev", "holdout"], default="dev",
+                   help="Split to use for real-world corpora (default dev; never fit on holdout)")
     c.add_argument("--strength", type=float, default=6.0, help="Prior pseudo-count (higher = trust priors more)")
     c.add_argument("--out", default="src/threatgate/data/risk_model.json")
     c.set_defaults(func=cmd_calibrate)

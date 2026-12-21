@@ -53,6 +53,8 @@ PRIORS: dict[str, float] = {
     "crypto": 0.20,
     "injection-sink": 0.45,
     "untrusted-input": 0.25,
+    "safeguard-removed": 0.40,
+    "security-flag-weakened": 0.50,
     "source-to-sink": 0.60,
     "sql-string-building": 0.60,
     "weak-crypto": 0.60,
@@ -213,13 +215,18 @@ def log_posterior(params: Mapping[str, float], data: Sequence[tuple[set[str], bo
     return lp
 
 
-def fit(data: Sequence[tuple[set[str], bool]], prior: RiskModel | None = None, strength: float = 6.0,
-        steps: int = 3000, lr: float = 0.05) -> RiskModel:
+def fit(data: Sequence[tuple[set[str], bool]], prior: RiskModel | None = None, *, strength: float = 6.0,
+        steps: int = 3000, lr: float = 0.05, fit_leak: bool = False) -> RiskModel:
     """MAP estimate of noisy-OR parameters under Beta(mode=prior, pseudo-count=strength) priors.
 
     ``data`` is a list of (features, is_security_relevant). Features absent from the
     prior are ignored. Gradient of the log-likelihood w.r.t. logit θ_i for i in S:
     ∂/∂θ_i = -p_i · ((1-y) - y·q/(1-q)), where q = (1-λ)∏(1-p_j).
+
+    The leak λ is held at its prior unless ``fit_leak``: labelled corpora are enriched with
+    vulnerable changes (roughly half, versus a few percent of real PRs), and λ is the term that
+    absorbs that base rate. Fitting it to a case-control sample would put every PR at medium risk.
+    λ is a deployment parameter; the per-signal parameters are what the data can inform.
     """
     prior = prior or RiskModel(params=dict(PRIORS))
     p0 = dict(prior.params)
@@ -242,6 +249,8 @@ def fit(data: Sequence[tuple[set[str], bool]], prior: RiskModel | None = None, s
             for f in active:
                 grad[f] += -p[f] * dlogq
         for k in keys:  # Beta prior in logit space: (a-1)(1-p) - (b-1)p
+            if k == LEAK and not fit_leak:
+                continue
             a, b = 1 + strength * p0[k], 1 + strength * (1 - p0[k])
             grad[k] += (a - 1) * (1 - p[k]) - (b - 1) * p[k]
             m[k] = b1 * m[k] + (1 - b1) * grad[k]
@@ -253,4 +262,4 @@ def fit(data: Sequence[tuple[set[str], bool]], prior: RiskModel | None = None, s
     n_pos = sum(1 for _, y in data if y)
     return RiskModel(params=fitted, thresholds=prior.thresholds,
                      provenance=f"MAP fit on {len(data)} labelled changes ({n_pos} relevant), "
-                                f"Beta prior strength {strength}")
+                                f"Beta prior strength {strength}" + ("" if fit_leak else ", leak fixed at prior"))

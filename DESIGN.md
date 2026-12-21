@@ -186,51 +186,74 @@ The gate is a security control, and its input is attacker-controlled, so it gets
   after-files in tests.
 - **Hard negatives** are deliberate: parameterized SQL, list-argument subprocess calls, an auth
   refactor, `secrets.token_urlsafe`, an LLM summarizer with no tools, test fixtures with fake passwords.
-- **Dev vs holdout.** Features were engineered and the model fit on `evals/corpus` (40 cases).
-  `evals/holdout` (17 cases) was written after the features were frozen, uses stacks the dev set barely
-  covers (Go, Express, Spring, Django, HCL), and was evaluated once. It is never used for tuning, and
-  CI reports it without gating on it.
+- **Three test sets, by provenance.**
+  - `evals/corpus`: 49 authored cases (dev). Features were engineered on it, and on the real dev split.
+  - `evals/holdout`: 17 authored cases (holdout v1). Written after detector v1 was frozen and scored
+    once. **Contaminated since v2**: its three misses drove v2's feature changes. Kept for regression only.
+  - `evals/real`: 100 GitHub Advisory Database fixes as **matched pairs** (vulnerable-introducing
+    reverse diff and the fix itself, 200 cases), split 57/43 by a hash of the advisory id
+    before any case was read (`evals/real/README.md`). The 43-advisory holdout (86 cases) was
+    evaluated once, after features and parameters were frozen. It is the number to quote.
+- **Fitting** uses dev data only (synthetic dev + real dev, 163 cases). The leak λ is held at its
+  prior, because labelled corpora are enriched with vulnerable changes (about half, versus a few
+  percent of real PRs) and λ is the term that absorbs the base rate. Absolute probabilities are
+  therefore calibrated to an enriched sample; rankings are unaffected.
 - **Matching.** Findings are matched one-to-one on file, line ±3, and CWE family (e.g. 89≡564,
   78≡77). Location-only matching is reported alongside, to separate "found it" from "named it like the label".
 - **Statistics.** AUROC (Mann-Whitney), Brier, ECE. Every proportion has a Wilson 95% interval,
-  because at n=17 the interval is most of the information.
+  because at these sample sizes the interval is most of the information. Matched pairs add
+  **within-pair discrimination**: the share of advisories where the vulnerable side scores above
+  its own fix (0.5 = chance). It measures direction, not topic.
 
 ### Results (offline: rules + triage; `evals/results/`)
 
-| Triage | Dev (n=40) | **Holdout (n=17)** |
+**Real-world holdout v2** (43 advisories, 86 cases, unseen), detector v1 (feature set as of
+`main` before this change) against v2, Wilson 95% intervals:
+
+| Offline triage | v1 | **v2** |
 |---|---|---|
-| AUROC, hand-written priors | 0.999 | **0.758** |
-| AUROC, fitted model | 0.999 (in-sample) · 0.995 (LOO) | **0.742** |
-| Recall, tier ≥ medium | 1.00 [0.87, 1.00] | **0.73 [0.43, 0.90]** |
-| Recall, tier ≥ high (sign-off) | 1.00 [0.87, 1.00] | **0.64 [0.35, 0.85]** |
-| Benign changes sent to sign-off | 0.07 [0.01, 0.30] | **0.17 [0.03, 0.56]** |
-| Rule-finding precision | 1.00 [0.57, 1.00] | 1.00 [0.21, 1.00] |
+| AUROC (vulnerable vs not) | 0.531 | **0.581** |
+| Recall, tier ≥ medium | 0.33 [0.20, 0.47] | **0.47 [0.33, 0.61]** |
+| Recall, tier ≥ high (human sign-off) | 0.12 [0.05, 0.24] | **0.37 [0.24, 0.52]** |
+| Fixes sent to sign-off (cost) | 0.02 [0.00, 0.12] | 0.26 [0.15, 0.40] |
+| Within-pair discrimination | 0.52 | 0.56 [0.41, 0.70] |
+
+All sets with detector v2:
+
+| Set | AUROC | Recall ≥ medium | Recall ≥ high | Benign ≥ high |
+|---|---|---|---|---|
+| Synthetic dev (49, in-sample) | 0.997 | 1.00 | 1.00 | 0.17 |
+| Holdout v1 (17, contaminated) | 0.947 | 1.00 | 1.00 | 0.17 |
+| Real dev (114, in-sample) | 0.682 | 0.63 | 0.58 | 0.32 |
+| **Real holdout v2 (86, unseen)** | **0.581** | **0.47** | **0.37** | **0.26** |
 
 **Interpretation.**
-1. The dev → holdout drop (0.999 → 0.74 AUROC) is the cost of engineering features on the same 40
-   cases they are scored on. Leave-one-out (0.995) does not catch it, because it re-fits parameters
-   but not feature design. The holdout is the number to quote.
-2. The fitted model is no better than the hand-written priors out of sample. At this corpus size,
-   data barely improves on expert judgement; the fit mainly corrects calibration on familiar feature
-   combinations.
-3. The three holdout triage misses are categories, not noise: Express-style auth middleware removed
-   from a route argument list, Django `mark_safe` as an XSS sink, and IAM wildcards written as HCL
-   `jsonencode` rather than JSON. Fixing them on this holdout would contaminate it. They go into the
-   dev corpus with a **new** holdout.
-4. Offline block recall is low by design: rules only block on near-certain patterns. Blocking on
-   everything else is the AI reviewer's job, measured by `make eval-ai`.
+1. **Synthetic results do not transfer.** Authored cases make vulnerabilities legible (one line,
+   one obvious sink). Real fixes are a guard deleted three functions away, a flag flipped, an
+   escape helper dropped. On those, offline triage misses about half of vulnerable changes.
+   The real holdout is the number to quote.
+2. **v2 is a real improvement in what matters for a gate**: sign-off recall tripled, with
+   non-overlapping intervals. The cost is more escalations of security *fixes*. Since a fix is
+   exactly the change a security reviewer should see, part of that "cost" is the intended behavior.
+3. **Direction is beyond offline triage.** Within-pair discrimination of 0.56 (interval includes
+   0.5) says the signals detect *where* security-relevant code changes, not *whether* the change
+   weakens it. Telling apart "adds a check" from "removes a check" in general needs the AI
+   reviewer, which is why offline mode is a fallback, not a gate.
+4. The synthetic dev/holdout gap of v1 (0.999 → 0.742) and the real dev/holdout gap (0.68 → 0.58)
+   are the same phenomenon: features fit to what they were designed on. The real holdout cannot
+   be reused for the next iteration; v3 needs a new split (e.g. 2026 advisories).
 
-**Not yet measured:** the AI reviewer and verifier on both corpora (`make eval-ai`; this
-environment had no API credentials). That run produces the numbers that matter most: finding
-precision and recall after verification, block precision on hard negatives, and cost per change.
+**Not yet measured:** the AI reviewers (Claude, or the local model through `eval-local`, which now
+offers `real-holdout`). Those runs produce the numbers that matter most: finding precision and
+recall after verification, and whether the AI recovers direction where triage cannot.
 
 ## 6. Limitations and next steps
-1. **Run `make eval-ai`** and commit `evals/results/*-ai.md`. Report verifier impact as an ablation
-   (`verify: false` vs `true`): false positives removed against true positives lost.
-2. **Grow the corpus** to ≥ 200 cases, sourced from real fix commits (CVE-linked) rather than only
-   authored ones. Add adversarial cases: injections the regex misses, and vulnerabilities spread
-   across two files.
-3. **v2 holdout** after folding the three v1 holdout misses into dev.
+1. **Measure the AI reviewers on the real holdout**: Claude (`make eval-ai`) when credits allow, and
+   the free local model now (`eval-local`, corpus `real-holdout`). Report verifier impact as an
+   ablation (`verify: false` vs `true`): false positives removed against true positives lost.
+2. **Holdout v3** from advisories published after this freeze (2026), since holdout v2 is now spent.
+3. **Multi-file vulnerabilities.** The real corpus keeps only single-file fixes; real
+   vulnerabilities often span files. Extending it needs per-file expected findings.
 4. **Language-aware context** (tree-sitter) instead of regex definitions, and callers-of-callers to
    depth 2 under the same budget.
 5. **Agentic deep-dive for `uncertain` findings only**, where the extra cost buys a decision

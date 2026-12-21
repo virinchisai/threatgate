@@ -96,3 +96,14 @@ def test_ai_eval_path_with_fake_backend():
                 "findings": [], "questions_for_author": []}
     rep = evaluate(cases, Policy(cache_dir=None), backend=FakeBackend(handler), loocv=False)
     assert rep.ai and "AI (after verification)" in render(rep)
+
+
+def test_pair_discrimination():
+    from threatgate.evaluation import CaseResult, EvalReport
+
+    def r(i, p):
+        return CaseResult(i, i.endswith("introduce"), False, p, "low", "pass", [], (), None)
+    rep = EvalReport([r("A:introduce", .9), r("A:fix", .1), r("B:introduce", .2), r("B:fix", .2),
+                      r("C:introduce", .1), r("C:fix", .5), r("solo", .3)], ai=False, model_provenance="",
+                     llm_model=None, calibration={})
+    assert rep.pair_discrimination() == (pytest.approx(0.5), 3)
