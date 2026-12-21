@@ -23,6 +23,7 @@ from __future__ import annotations
 import difflib
 import json
 import math
+import sys
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -258,6 +259,8 @@ class CaseResult:
     expected: tuple[Expected, ...]
     review_error: str | None
     usage: dict[str, int] = field(default_factory=dict)
+    ai_normalized: int = 0
+    ai_dropped: int = 0
 
 
 @dataclass
@@ -371,7 +374,8 @@ class EvalReport:
             "per_case": [{"id": r.id, "vulnerable": r.vulnerable, "should_block": r.should_block,
                           "probability": round(r.probability, 6), "tier": r.tier, "outcome": r.outcome,
                           "findings": [f.model_dump() for f in r.findings],
-                          "usage": r.usage, "review_error": r.review_error} for r in self.results],
+                          "usage": r.usage, "review_error": r.review_error,
+                          "ai_normalized": r.ai_normalized, "ai_dropped": r.ai_dropped} for r in self.results],
         }
 
 
@@ -388,7 +392,14 @@ def evaluate(cases: Sequence[Case], policy: Policy, *, backend: LLMBackend | Non
         results.append(CaseResult(
             c.id, c.vulnerable, c.should_block, r.assessment.probability, r.assessment.tier,
             r.decision.outcome, r.findings, c.expected, r.review_error,
-            dict(r.review.usage) if r.review else {}))
+            dict(r.review.usage) if r.review else {},
+            r.review.normalized_values if r.review else 0, r.review.dropped_items if r.review else 0))
+        # Full diagnostics go to stderr (CI job logs); reports truncate for readability.
+        if r.review_error:
+            print(f"[threatgate eval] {c.id}: AI review failed: {r.review_error}", file=sys.stderr)
+        if r.review and r.review.repair_reasons:
+            for reason in r.review.repair_reasons:
+                print(f"[threatgate eval] {c.id}: dropped {reason}", file=sys.stderr)
 
     labels = [c.vulnerable for c in cases]
     feats = [assess(c.changes(), model, ignore=policy.ignored).extraction.features for c in cases]
@@ -430,7 +441,8 @@ def merge_results(cases: Sequence[Case], paths: Sequence[Path], policy: Policy,
         e = entries[c.id]
         results.append(CaseResult(c.id, c.vulnerable, c.should_block, float(e["probability"]), e["tier"],
                                   e["outcome"], [Finding(**f) for f in e["findings"]], c.expected,
-                                  e.get("review_error"), dict(e.get("usage") or {})))
+                                  e.get("review_error"), dict(e.get("usage") or {}),
+                                  int(e.get("ai_normalized") or 0), int(e.get("ai_dropped") or 0)))
     model = risk_model or RiskModel.default()
     labels = [c.vulnerable for c in cases]
     feats = [assess(c.changes(), model, ignore=policy.ignored).extraction.features for c in cases]
@@ -503,9 +515,13 @@ def render(rep: EvalReport) -> str:
             usage.update(r.usage)
         cost = estimate_cost(rep.llm_model or "", usage)
         errors = sum(1 for r in rep.results if r.review_error)
+        dropped = sum(r.ai_dropped for r in rep.results)
+        normalized = sum(r.ai_normalized for r in rep.results)
         out += ["", "## AI review cost and reliability", "",
                 f"Model: `{rep.llm_model}`. AI review failed on {errors}/{n} changes "
                 "(those count as missed findings above).",
+                f"Output repair: {normalized} value(s) normalized, {dropped} malformed item(s) dropped "
+                f"across {sum(1 for r in rep.results if r.ai_dropped)} change(s).",
                 f"Tokens: {usage['input_tokens']:,} in / {usage['output_tokens']:,} out"
                 + (f"; ≈${cost:.2f} total, ≈${cost / n:.3f} per change at list price." if cost else
                    " (no API cost).")]

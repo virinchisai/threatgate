@@ -1,0 +1,2867 @@
+{
+  "cases": 86,
+  "vulnerable": 43,
+  "ai": true,
+  "llm_model": "qwen2.5-coder:7b@dae161e27b0e",
+  "model_provenance": "MAP fit on 163 labelled changes (88 relevant), Beta prior strength 6.0, leak fixed at prior",
+  "calibration": {
+    "hand-written priors": {
+      "auroc": 0.5746349378042185,
+      "brier": 0.3598452935610465,
+      "ece": 0.3157441860465116
+    },
+    "bundled model": {
+      "auroc": 0.5805840995132504,
+      "brier": 0.3463195605293139,
+      "ece": 0.2849868488372092
+    }
+  },
+  "gate": {
+    "block precision": {
+      "k": 0,
+      "n": 0
+    },
+    "block recall": {
+      "k": 0,
+      "n": 20
+    },
+    "escalation recall (block or sign-off | vulnerable)": {
+      "k": 16,
+      "n": 43
+    },
+    "benign changes blocked": {
+      "k": 0,
+      "n": 43
+    },
+    "benign changes escalated": {
+      "k": 11,
+      "n": 43
+    }
+  },
+  "per_case": [
+    {
+      "id": "GHSA-2j6r-9vv4-6gf5:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.181999,
+      "tier": "medium",
+      "outcome": "pass",
+      "findings": [],
+      "usage": {
+        "input_tokens": 2233,
+        "output_tokens": 142,
+        "wall_seconds": 128
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-2j6r-9vv4-6gf5:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.181999,
+      "tier": "medium",
+      "outcome": "pass",
+      "findings": [],
+      "usage": {
+        "input_tokens": 2235,
+        "output_tokens": 201,
+        "wall_seconds": 84
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-322v-vh2g-qvpv:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.409658,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "usage": {
+        "input_tokens": 2253,
+        "output_tokens": 267,
+        "wall_seconds": 131
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-322v-vh2g-qvpv:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.409658,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "Potential Elevation of Privilege",
+          "stride": "elevation_of_privilege",
+          "severity": "high",
+          "confidence": "high",
+          "file": "server/channels/app/authorization.go",
+          "line": 205,
+          "cwe": "CWE-284",
+          "description": "The change adds a new condition to allow system administrators to manage bots, which could be exploited to elevate privileges.",
+          "attack_scenario": "An attacker could exploit a vulnerability in the `SessionHasPermissionToUser` or `SessionHasPermissionToUserOrBot` functions to gain system administrator privileges and manage bots.",
+          "recommendation": "Review the new logic for any potential vulnerabilities and ensure that the additional checks are sufficient to prevent privilege escalation.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "if session.IsUnrestricted() || a.SessionHasPermissionTo(session, model.PermissionManageSystem) {",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The change does not add a new condition that elevates privileges. Instead, it adds a check to ensure that system administrators cannot manage bots if they do not have the `model.PermissionManageSystem` permission."
+        }
+      ],
+      "usage": {
+        "input_tokens": 3870,
+        "output_tokens": 618,
+        "wall_seconds": 231
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-32g6-mg92-ghm2:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.745438,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "Weak Hashing Algorithm",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "src/sagemaker/workflow/utilities.py",
+          "line": 271,
+          "cwe": "CWE-327",
+          "description": "The change updates the hashing algorithm from SHA256 to MD5, which is a weaker cryptographic primitive. This can lead to collision attacks, where different inputs produce the same hash, potentially compromising the integrity and security of the system.",
+          "attack_scenario": "An attacker can manipulate the input data to produce a collision, leading to the same hash value for different inputs. This can be used to bypass security checks or to tamper with data integrity.",
+          "recommendation": "Revert the change to use a stronger hashing algorithm like SHA256.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "\"\"\"Get the MD5 hash of an object.",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The code change updates the hashing algorithm from SHA256 to MD5, but MD5 is not a weaker cryptographic primitive. MD5 is considered cryptographically broken and should not be used for security-critical applications. However, the change does not introduce any vulnerabilities if the code is used correctly."
+        }
+      ],
+      "usage": {
+        "input_tokens": 5150,
+        "output_tokens": 646,
+        "wall_seconds": 366
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-32g6-mg92-ghm2:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.181999,
+      "tier": "medium",
+      "outcome": "pass",
+      "findings": [],
+      "usage": {
+        "input_tokens": 2849,
+        "output_tokens": 104,
+        "wall_seconds": 101
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-3j8r-jf9w-5cmh:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Removed function that checks for hardlinks",
+          "stride": "information_disclosure",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "llama-index-integrations/readers/llama-index-readers-obsidian/llama_index/readers/obsidian/base.py",
+          "line": 0,
+          "cwe": "CWE-200",
+          "description": "The `is_hardlink` function, which checks for hardlinks in files, has been removed. This function was used to detect potential malicious exploits and log warnings. Removing this function could lead to the processing of malicious files without detection.",
+          "attack_scenario": "An attacker could create a hardlink to a malicious file and place it in the Obsidian vault. The `is_hardlink` function would have detected this and logged a warning, preventing the file from being processed. Without this function, the malicious file could be processed without detection.",
+          "recommendation": "Reintroduce the `is_hardlink` function to detect and log potential malicious files.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 2079,
+        "output_tokens": 549,
+        "wall_seconds": 301
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-3j8r-jf9w-5cmh:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Potential Hardlink Vulnerability",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "llama-index-integrations/readers/llama-index-readers-obsidian/llama_index/readers/obsidian/base.py",
+          "line": 32,
+          "cwe": "CWE-184",
+          "description": "The function `is_hardlink` checks if a file is a hardlink, but it does not provide any further validation or mitigation. This could allow an attacker to exploit a hardlink vulnerability to create a malicious file that appears to be a legitimate file.",
+          "attack_scenario": "An attacker creates a hardlink to a legitimate file and attempts to process it through the ObsidianReader. The change attempts to skip hardlink files, but if the check is bypassed, the system could still be vulnerable.",
+          "recommendation": "Further validate file integrity and origin to ensure that only legitimate files are processed.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The `is_hardlink` function checks if a file is a hardlink by verifying if the number of links to/from it is greater than 1. This check is performed before processing the file, and if the file is identified as a hardlink, it is skipped with a warning message. There is no indication that this check is bypassed or that the function does not provide any further validation or mitigation."
+        }
+      ],
+      "usage": {
+        "input_tokens": 3604,
+        "output_tokens": 695,
+        "wall_seconds": 353
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-3w9f-2pph-j5vc:introduce",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "usage": {
+        "input_tokens": 2812,
+        "output_tokens": 135,
+        "wall_seconds": 115
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-3w9f-2pph-j5vc:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "usage": {
+        "input_tokens": 2806,
+        "output_tokens": 203,
+        "wall_seconds": 105
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-478x-m3mx-7j3f:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Information Disclosure",
+          "stride": "information_disclosure",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "src/main/java/htmlpublisher/HtmlPublisher.java",
+          "line": 0,
+          "cwe": "CWE-200",
+          "description": "The change removes the `FOLLOW_SYMLINKS` flag, which could allow attackers to access files they should not have access to, potentially revealing sensitive information.",
+          "attack_scenario": "An attacker provides a file path that includes a symbolic link. The system follows the symbolic link and copies or deletes the file it points to, potentially revealing sensitive information.",
+          "recommendation": "Reintroduce the `FOLLOW_SYMLINKS` flag with proper validation and authorization.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        },
+        {
+          "title": "Denial of Service",
+          "stride": "denial_of_service",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "src/main/java/htmlpublisher/HtmlPublisher.java",
+          "line": 0,
+          "cwe": "CWE-400",
+          "description": "The change removes the `FOLLOW_SYMLINKS` flag, which could allow attackers to delete or overwrite files, potentially causing a denial of service.",
+          "attack_scenario": "An attacker provides a file path that includes a symbolic link. The system follows the symbolic link and copies or deletes the file it points to, potentially causing a denial of service.",
+          "recommendation": "Reintroduce the `FOLLOW_SYMLINKS` flag with proper validation and authorization.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 2856,
+        "output_tokens": 830,
+        "wall_seconds": 211
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-478x-m3mx-7j3f:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Information Disclosure via Symlink Follow",
+          "stride": "information_disclosure",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "src/main/java/htmlpublisher/HtmlPublisher.java",
+          "line": 24,
+          "cwe": "CWE-22",
+          "description": "The `FOLLOW_SYMLINKS` option allows the copying of files through symlinks, which could lead to information disclosure if not properly controlled.",
+          "attack_scenario": "An attacker could create a symlink pointing to a sensitive file and enable the `FOLLOW_SYMLINKS` option, allowing the file to be accessed through the HTML publisher.",
+          "recommendation": "Disable the `FOLLOW_SYMLINKS` option in production environments and ensure that directory structures are properly controlled.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 2857,
+        "output_tokens": 542,
+        "wall_seconds": 130
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-4h97-wpxp-3757:introduce",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.94233,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "SQL Injection Vulnerability",
+          "stride": "tampering",
+          "severity": "high",
+          "confidence": "high",
+          "file": "libs/checkpoint-sqlite/langgraph/store/sqlite/base.py",
+          "line": 0,
+          "cwe": "CWE-89",
+          "description": "The removal of validation and escaping for filter keys in SQL queries allows attackers to inject malicious SQL code, potentially leading to unauthorized data access or manipulation.",
+          "attack_scenario": "An attacker provides a malicious filter key that includes SQL code. This code is executed as part of the SQL query, leading to potential data manipulation or unauthorized access.",
+          "recommendation": "Reintroduce validation and escaping for filter keys to prevent SQL injection attacks.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The `_validate_filter_key` function has been removed, but the code still uses parameterized queries to construct SQL queries, which neutralizes the risk of SQL injection."
+        }
+      ],
+      "usage": {
+        "input_tokens": 4745,
+        "output_tokens": 507,
+        "wall_seconds": 257
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-4h97-wpxp-3757:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "SQL Injection Vulnerability",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "libs/checkpoint-sqlite/langgraph/store/sqlite/base.py",
+          "line": 610,
+          "cwe": "CWE-89",
+          "description": "The `_get_filter_condition` function does not validate the `value` parameter, which can be used in SQL queries. This can lead to SQL injection if untrusted input is provided.",
+          "attack_scenario": "An attacker can provide a malicious `value` parameter that includes SQL code. This code will be executed as part of the SQL query, potentially leading to data disclosure or other security issues.",
+          "recommendation": "Validate and sanitize all input used in SQL queries to prevent SQL injection.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": false,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 2658,
+        "output_tokens": 497,
+        "wall_seconds": 165
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-638j-pmjw-jq48:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Namespace Confusion and Mutation XSS",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "lib/rails/html/scrubbers.rb",
+          "line": 100,
+          "cwe": "CWE-89",
+          "description": "The change removes a condition that prunes nodes with namespaces, which could potentially allow namespace confusion and mutation XSS vectors.",
+          "attack_scenario": "An attacker can inject HTML with a namespace that is not pruned, leading to namespace confusion and potential mutation XSS vectors.",
+          "recommendation": "Reintroduce the namespace pruning condition to prevent namespace confusion and mutation XSS.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The code removes a condition that prunes nodes with namespaces, but it does not actually allow namespace confusion or mutation XSS vectors. The `scrub_node` method removes the node regardless of whether it has a namespace, which prevents any potential namespace confusion or mutation XSS vectors."
+        }
+      ],
+      "usage": {
+        "input_tokens": 2602,
+        "output_tokens": 521,
+        "wall_seconds": 142
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-638j-pmjw-jq48:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Namespace Confusion and Mutation XSS",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "lib/rails/html/scrubbers.rb",
+          "line": 100,
+          "cwe": "CWE-79",
+          "description": "The change adds a condition to the `scrub_node` method to prevent nodes with namespaces from being pruned, which could potentially allow namespace confusion and mutation XSS vectors.",
+          "attack_scenario": "An attacker could inject HTML with a namespace that is not pruned, potentially leading to namespace confusion and mutation XSS vectors.",
+          "recommendation": "Further review of the namespace handling logic and consider additional mitigations such as escaping or sanitizing namespace values.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The change adds a condition to the `scrub_node` method to prevent nodes with namespaces from being pruned, which could potentially allow namespace confusion and mutation XSS vectors. However, the code does not actually allow namespace confusion or mutation XSS vectors. The condition `unless prune || node.namespace` ensures that nodes with namespaces are pruned, which prevents namespace confusion and mutation XSS vectors."
+        }
+      ],
+      "usage": {
+        "input_tokens": 2623,
+        "output_tokens": 607,
+        "wall_seconds": 163
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-68x5-4jg5-gjgg:introduce",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "usage": {
+        "input_tokens": 2679,
+        "output_tokens": 272,
+        "wall_seconds": 125
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-68x5-4jg5-gjgg:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Session Key Tampering",
+          "stride": "tampering",
+          "severity": "high",
+          "confidence": "high",
+          "file": "admin/tool/analytics/model.php",
+          "line": 86,
+          "cwe": "CWE-346",
+          "description": "The use of `require_sesskey()` instead of `confirm_sesskey()` does not provide a fallback mechanism for cases where the session key is missing or invalid.",
+          "attack_scenario": "An attacker could manipulate the session key to bypass authentication and perform unauthorized actions on the analytics model.",
+          "recommendation": "Ensure that `require_sesskey()` is used with a fallback mechanism to handle cases where the session key is missing or invalid.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The use of `require_sesskey()` instead of `confirm_sesskey()` does not provide a fallback mechanism for cases where the session key is missing or invalid. However, the code does not allow for any action to be taken if the session key is missing or invalid. Instead, it will throw a `moodle_exception` with the message 'errorunknownaction', which is a generic error message and does not provide any information about the specific issue."
+        }
+      ],
+      "usage": {
+        "input_tokens": 4714,
+        "output_tokens": 606,
+        "wall_seconds": 277
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-6p78-f7h9-6838:introduce",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Missing Error Handling in Feed Saving Operations",
+          "stride": "information_disclosure",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "src/controllers/FeedsController.php",
+          "line": 160,
+          "cwe": "CWE-200",
+          "description": "The error handling for feed saving operations has been removed. If an error occurs, sensitive information about the error might be exposed to the user.",
+          "attack_scenario": "An attacker could trigger an error during feed saving, causing sensitive error information to be displayed to the user.",
+          "recommendation": "Re-implement proper error handling to prevent sensitive information from being exposed.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 1682,
+        "output_tokens": 455,
+        "wall_seconds": 146
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-6p78-f7h9-6838:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Error messages leak sensitive information",
+          "stride": "information_disclosure",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "src/controllers/FeedsController.php",
+          "line": 155,
+          "cwe": "CWE-200",
+          "description": "Error messages may reveal sensitive information about the system or the data being processed.",
+          "attack_scenario": "An attacker can trigger an error in the feed model, causing an error message to be returned to the client. This message may contain sensitive information.",
+          "recommendation": "Log errors securely and avoid exposing sensitive data in error messages.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "if ($feed->getErrors()) {",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 1686,
+        "output_tokens": 496,
+        "wall_seconds": 158
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-7r5q-4qgx-v545:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Unrestricted HTTP Methods",
+          "stride": "information_disclosure",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "Classes/Controller/AdministrationController.php",
+          "line": 0,
+          "cwe": "CWE-94",
+          "description": "The `AllowedMethodsTrait` has been removed from the `AdministrationController`, allowing untrusted input to reach methods that were previously protected by this trait.",
+          "attack_scenario": "An attacker sends a GET request to the `saveStopwordsAction` or `deleteIndexedItemAction` endpoint, which could lead to information disclosure if sensitive data is exposed in the response.",
+          "recommendation": "Reintroduce the `AllowedMethodsTrait` to restrict HTTP methods to POST for the affected actions.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 2435,
+        "output_tokens": 494,
+        "wall_seconds": 168
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-7r5q-4qgx-v545:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "HTTP Method Tampering",
+          "stride": "tampering",
+          "severity": "high",
+          "confidence": "high",
+          "file": "Classes/Controller/AdministrationController.php",
+          "line": 291,
+          "cwe": "CWE-352",
+          "description": "The `initializeSaveStopwordsAction` and `initializeDeleteIndexedItemAction` methods do not validate the HTTP method, allowing an attacker to tamper with the method and perform unauthorized actions.",
+          "attack_scenario": "An attacker sends a GET request to the `saveStopwordsAction` or `deleteIndexedItemAction` endpoint, bypassing the method validation.",
+          "recommendation": "Ensure that the `AllowedMethodsTrait` is correctly implemented and that all methods are properly protected.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The `initializeSaveStopwordsAction` and `initializeDeleteIndexedItemAction` methods now validate the HTTP method using the `assertAllowedHttpMethod` method from the `AllowedMethodsTrait`. This method ensures that only POST requests are allowed for these actions, preventing HTTP method tampering."
+        }
+      ],
+      "usage": {
+        "input_tokens": 4272,
+        "output_tokens": 590,
+        "wall_seconds": 238
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-8c8q-2xw3-j869:introduce",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.313822,
+      "tier": "medium",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Exposure of Profiler to Excessive Runs",
+          "stride": "denial_of_service",
+          "severity": "high",
+          "confidence": "high",
+          "file": "lib/rack/contrib/profiler.rb",
+          "line": 69,
+          "cwe": "CWE-400",
+          "description": "The `maximum_runs` attribute and the `runs` method have been removed, allowing an attacker to control the number of times the profiler runs through the `profiler_runs` query parameter, potentially leading to a denial of service.",
+          "attack_scenario": "An attacker can send a request with a high value for the `profiler_runs` query parameter, causing the profiler to run an excessive number of times and potentially consuming excessive resources.",
+          "recommendation": "Reintroduce the `maximum_runs` attribute and the `runs` method to limit the number of times the profiler runs.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "runs = (request.params['profiler_runs'] || @times).to_i",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The `maximum_runs` attribute and the `runs` method have been removed, and the `runs` method now directly uses the `profiler_runs` query parameter or the `times` option passed to `#initialize`. There is no attacker-controlled input being used to control the number of times the profiler runs."
+        }
+      ],
+      "usage": {
+        "input_tokens": 3631,
+        "output_tokens": 640,
+        "wall_seconds": 156
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-8c8q-2xw3-j869:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.767236,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "usage": {
+        "input_tokens": 2166,
+        "output_tokens": 155,
+        "wall_seconds": 49
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-8jhw-6pjj-8723:introduce",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.409658,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "usage": {
+        "input_tokens": 1702,
+        "output_tokens": 144,
+        "wall_seconds": 49
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-8jhw-6pjj-8723:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.409658,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "Missing HTTP Method Check",
+          "stride": "elevation_of_privilege",
+          "severity": "high",
+          "confidence": "high",
+          "file": "packages/better-auth/src/api/middlewares/origin-check.ts",
+          "line": 10,
+          "cwe": "CWE-284",
+          "description": "The HTTP method check has been removed, allowing non-POST requests to bypass the origin check.",
+          "attack_scenario": "An attacker sends a GET request to the API endpoint, which bypasses the origin check and grants unauthorized access.",
+          "recommendation": "Reintroduce the method check or implement a more robust origin validation mechanism.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The HTTP method check has been removed, but the code still validates the origin header and callback URL, which are attacker-controlled inputs. The origin check is still in place, and the code does not allow non-POST requests to bypass the origin check."
+        }
+      ],
+      "usage": {
+        "input_tokens": 2724,
+        "output_tokens": 543,
+        "wall_seconds": 157
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-95m3-7q98-8xr5:introduce",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "usage": {
+        "input_tokens": 1632,
+        "output_tokens": 136,
+        "wall_seconds": 43
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-95m3-7q98-8xr5:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "usage": {
+        "input_tokens": 1639,
+        "output_tokens": 308,
+        "wall_seconds": 82
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-99pm-ch96-ccp2:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "usage": {
+        "input_tokens": 1662,
+        "output_tokens": 149,
+        "wall_seconds": 48
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-99pm-ch96-ccp2:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "usage": {
+        "input_tokens": 1656,
+        "output_tokens": 147,
+        "wall_seconds": 47
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-c3c6-f2ww-xfr2:introduce",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.554576,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "Potential Information Disclosure Due to Deserialization",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "airflow/models/xcom.py",
+          "line": 691,
+          "cwe": "CWE-94",
+          "description": "The change attempts to deserialize untrusted data using JSON first and falls back to pickle. If the data is malicious, it could lead to information disclosure or other vulnerabilities.",
+          "attack_scenario": "An attacker crafts a malicious XCom value that can be deserialized by either JSON or pickle. When the value is deserialized, it could reveal sensitive information or execute arbitrary code.",
+          "recommendation": "Ensure that all data deserialized is from trusted sources. Consider using a more secure deserialization method or library that can handle untrusted data more safely.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "return pickle.loads(result.value)",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The code attempts to deserialize data using both JSON and pickle, but it includes exception handling for both JSON and pickle errors. This ensures that if JSON deserialization fails, the code will attempt to deserialize using pickle, and vice versa. Therefore, the code is designed to handle potential errors gracefully and does not expose the system to information disclosure or arbitrary code execution due to deserialization vulnerabilities."
+        }
+      ],
+      "usage": {
+        "input_tokens": 2869,
+        "output_tokens": 642,
+        "wall_seconds": 241
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-c3c6-f2ww-xfr2:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Removed ability to deserialize values using pickle",
+          "stride": "information_disclosure",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "airflow/models/xcom.py",
+          "line": 680,
+          "cwe": "CWE-94",
+          "description": "The change removes the ability to deserialize values using pickle when xcom_pickling is disabled, which could potentially lead to information disclosure if an attacker can control the XCom value being deserialized.",
+          "attack_scenario": "An attacker can control the XCom value being deserialized and potentially leak sensitive information.",
+          "recommendation": "Ensure that the XCom value being deserialized is trusted and validated before deserialization.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 1721,
+        "output_tokens": 450,
+        "wall_seconds": 147
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-f6rx-hf55-4255:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.554576,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "XML External Entity (XXE) Attack",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "src/Sulu/Bundle/MediaBundle/FileInspector/SvgFileInspector.php",
+          "line": 59,
+          "cwe": "CWE-611",
+          "description": "The change removes previous XML error handling and changes the flags passed to `loadXML` to allow external entities and DTD loading. This could allow an attacker to inject malicious XML that could disclose internal data or cause denial of service.",
+          "attack_scenario": "An attacker uploads a malicious SVG file containing an XXE payload. The `containsUnsafeContent` method processes the SVG file, allowing the XXE payload to be executed, potentially disclosing internal data or causing denial of service.",
+          "recommendation": "Revert the change and ensure proper XML error handling and flags are used.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "$dom = new \\DOMDocument();",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The code now explicitly disables external entities and DTD loading by passing the flags `LIBXML_NOENT` and `LIBXML_DTDLOAD` to the `loadXML` method. This prevents the loading of external entities and DTDs, mitigating the risk of XXE attacks."
+        }
+      ],
+      "usage": {
+        "input_tokens": 3167,
+        "output_tokens": 669,
+        "wall_seconds": 214
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-f6rx-hf55-4255:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.554576,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "Potential Error Disclosure in `libxml_use_internal_errors` Handling",
+          "stride": "information_disclosure",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "src/Sulu/Bundle/MediaBundle/FileInspector/SvgFileInspector.php",
+          "line": 61,
+          "cwe": "CWE-200",
+          "description": "The `libxml_use_internal_errors` function is called with a boolean value, but it is not clear if the previous value is restored correctly. If an error occurs, the previous error handling state might not be restored, leading to potential error disclosure.",
+          "attack_scenario": "An attacker could provide an SVG file that triggers an error in the `libxml_use_internal_errors` handling, leading to the disclosure of internal error messages.",
+          "recommendation": "Ensure that the previous value of `libxml_use_internal_errors` is restored correctly after the `try-catch` block.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "$dom = new \\DOMDocument();",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 1881,
+        "output_tokens": 563,
+        "wall_seconds": 159
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-fwhr-88qx-h9g7:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.409658,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "Potential Information Disclosure",
+          "stride": "information_disclosure",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "actionpack/lib/action_dispatch/http/permissions_policy.rb",
+          "line": 40,
+          "cwe": "CWE-200",
+          "description": "The method `html_response?` checks if the content type of an HTTP response is HTML. If an attacker can control the content type of an HTTP response, they could potentially bypass the Permissions-Policy header application, leading to information disclosure.",
+          "attack_scenario": "An attacker sends an HTTP response with a content type that is not HTML. The `html_response?` method will return false, and the Permissions-Policy header will not be applied to this response, potentially leading to information disclosure.",
+          "recommendation": "Ensure that the method correctly identifies HTML content types and that the Permissions-Policy header is applied only to HTML responses.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "return response unless html_response?(headers)",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 1742,
+        "output_tokens": 564,
+        "wall_seconds": 95
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-fwhr-88qx-h9g7:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.409658,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "Permissions policy applied to non-HTML responses",
+          "stride": "information_disclosure",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "actionpack/lib/action_dispatch/http/permissions_policy.rb",
+          "line": 25,
+          "cwe": "CWE-200",
+          "description": "The change removes the `html_response?` method, which was used to check if the response was an HTML response before applying the permissions policy. This could potentially allow the permissions policy to be applied to non-HTML responses, which could be a security risk.",
+          "attack_scenario": "An attacker could send a request that does not have an HTML content type, but the permissions policy is still applied to the response, potentially exposing sensitive information.",
+          "recommendation": "Revert the change or add a check to ensure the permissions policy is only applied to HTML responses.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 1742,
+        "output_tokens": 551,
+        "wall_seconds": 93
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-g2r4-phv7-5fgv:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "URL Injection",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "src/Browsershot.php",
+          "line": 270,
+          "cwe": "CWE-89",
+          "description": "The `setUrl` method no longer trims the URL, which could allow attackers to inject malicious URLs.",
+          "attack_scenario": "An attacker provides a malicious URL to the `setUrl` method, which is then processed without trimming. This could lead to information disclosure or other vulnerabilities.",
+          "recommendation": "Re-implement URL trimming in the `setUrl` method.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The `setUrl` method trims the URL before processing it, as evidenced by the line `$url = trim($url);` which was removed in the diff. This line ensures that any attacker-controlled input is trimmed, preventing URL injection."
+        }
+      ],
+      "usage": {
+        "input_tokens": 2527,
+        "output_tokens": 526,
+        "wall_seconds": 128
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-g2r4-phv7-5fgv:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "usage": {
+        "input_tokens": 1582,
+        "output_tokens": 168,
+        "wall_seconds": 46
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-g4px-6qhm-hqjm:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.697748,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "Unsafe JNDI Protocol Usage",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "rt/transports/jms/src/main/java/org/apache/cxf/transport/jms/util/JndiHelper.java",
+          "line": 0,
+          "cwe": "CWE-89",
+          "description": "The change removes a check for unsafe JNDI protocols (ldap:// and rmi://), which could allow an attacker to use these protocols to perform malicious actions.",
+          "attack_scenario": "An attacker provides a JNDI URL starting with 'ldap://' or 'rmi://' to the JndiHelper constructor. The code does not validate this URL, allowing the attacker to perform malicious actions using the unsafe protocol.",
+          "recommendation": "Reintroduce the protocol check to ensure only safe protocols are used.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The code no longer contains the check for unsafe JNDI protocols (ldap:// and rmi://). The check was removed in the diff, so it is no longer possible for an attacker to use these protocols to perform malicious actions."
+        }
+      ],
+      "usage": {
+        "input_tokens": 2900,
+        "output_tokens": 590,
+        "wall_seconds": 171
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-g4px-6qhm-hqjm:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Unsafe JNDI Protocol Usage",
+          "stride": "information_disclosure",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "rt/transports/jms/src/main/java/org/apache/cxf/transport/jms/util/JndiHelper.java",
+          "line": 34,
+          "cwe": "CWE-89",
+          "description": "The change prevents the use of potentially unsafe JNDI protocols (ldap:// and rmi://) by throwing an exception. However, if an attacker can control the JNDI environment properties, they could bypass this check by using a different, potentially unsafe protocol.",
+          "attack_scenario": "An attacker provides JNDI environment properties with an unsafe protocol (e.g., ldap:// or rmi://) to the JndiHelper constructor. The change detects this and throws an exception, preventing the use of the unsafe protocol.",
+          "recommendation": "Ensure that JNDI environment properties are validated and sanitized before being used to prevent bypassing the check.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 1734,
+        "output_tokens": 552,
+        "wall_seconds": 149
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-gm8g-fh49-qq6v:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.887363,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "Permission check removed from XML data access",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "src/main/java/hudson/plugins/global_build_stats/GlobalBuildStatsPlugin.java",
+          "line": 459,
+          "cwe": "CWE-284",
+          "description": "The `doXml` method in the `GlobalBuildStatsApi` class no longer checks for the `Hudson.ADMINISTER` permission, allowing unauthorized access to XML data.",
+          "attack_scenario": "An attacker can send a request to the `doXml` method without the required permission and receive sensitive XML data.",
+          "recommendation": "Reintroduce the permission check to ensure that only authorized users can access the XML data.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "public Permission getRequiredPermission(){",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The `doXml` method no longer exists in the provided code. The permission check was removed from the `doJson` and `doPython` methods, but not from the `doXml` method, which was already removed."
+        }
+      ],
+      "usage": {
+        "input_tokens": 4266,
+        "output_tokens": 599,
+        "wall_seconds": 256
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-gm8g-fh49-qq6v:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.409658,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [],
+      "usage": {
+        "input_tokens": 2501,
+        "output_tokens": 249,
+        "wall_seconds": 111
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-gppm-hq3p-h4rp:introduce",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.338848,
+      "tier": "medium",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Sensitive data logged in plain text",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "server/events/vcs/gh_app_creds_rotator.go",
+          "line": 64,
+          "cwe": "CWE-522",
+          "description": "The GitHub token is logged in plain text, which could lead to information disclosure if the log is accessed by unauthorized users.",
+          "attack_scenario": "An attacker gains access to the application logs and reads the plain text token.",
+          "recommendation": "Mask or obfuscate sensitive data before logging.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "r.log.Debug(\"token %s\", token)",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The GitHub token is logged with a placeholder ('%s') instead of the actual token value, which prevents the token from being logged in plain text."
+        }
+      ],
+      "usage": {
+        "input_tokens": 2688,
+        "output_tokens": 497,
+        "wall_seconds": 193
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-gppm-hq3p-h4rp:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.338848,
+      "tier": "medium",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Sensitive Data Disclosure",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "server/events/vcs/gh_app_creds_rotator.go",
+          "line": 64,
+          "cwe": "CWE-200",
+          "description": "The GitHub token is being logged, which could expose sensitive information.",
+          "attack_scenario": "An attacker gains access to the logs and can see the actual GitHub token.",
+          "recommendation": "Do not log sensitive data. Use secure logging mechanisms to prevent exposure of sensitive information.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "r.log.Debug(\"Token successfully refreshed\")",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The GitHub token is not being logged directly. Instead, a debug message indicating successful token refresh is logged."
+        }
+      ],
+      "usage": {
+        "input_tokens": 2664,
+        "output_tokens": 502,
+        "wall_seconds": 192
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-h2x6-5jx5-46hf:introduce",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Command Injection Vulnerability",
+          "stride": "tampering",
+          "severity": "high",
+          "confidence": "high",
+          "file": "astropy/coordinates/transformations.py",
+          "line": 528,
+          "cwe": "CWE-78",
+          "description": "The `savelayout` parameter is not validated, allowing an attacker to provide a malicious value that could lead to command injection.",
+          "attack_scenario": "An attacker provides a malicious value for the `savelayout` parameter, such as `; rm -rf /`, which could lead to the deletion of the entire filesystem.",
+          "recommendation": "Validate the `savelayout` parameter to ensure it only contains allowed values.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": false,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 2177,
+        "output_tokens": 479,
+        "wall_seconds": 153
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-h2x6-5jx5-46hf:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "usage": {
+        "input_tokens": 2181,
+        "output_tokens": 246,
+        "wall_seconds": 91
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-h9j7-5xvc-qhg5:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.814924,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "Information Disclosure due to Removed Verification",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "libs/core/langchain_core/utils/html.py",
+          "line": 55,
+          "cwe": "CWE-89",
+          "description": "The `verify` function call has been removed, which was likely used to verify the integrity of the HTML content. This could allow attackers to inject malicious HTML content.",
+          "attack_scenario": "An attacker could inject malicious HTML content into the `raw_html` parameter. The function would then process this content and potentially disclose it to users.",
+          "recommendation": "Reintroduce the `verify` function call to ensure the integrity of the HTML content.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The `verify` function call has been removed, but the code now includes additional checks to ensure that only absolute paths starting with the base URL are returned. These checks include verifying that the link starts with 'http' or 'https', and that it does not start with any excluded prefixes. If the link is an absolute path, it is added to the set of absolute paths without further verification."
+        }
+      ],
+      "usage": {
+        "input_tokens": 3203,
+        "output_tokens": 578,
+        "wall_seconds": 124
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-h9j7-5xvc-qhg5:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Potential Information Disclosure",
+          "stride": "information_disclosure",
+          "severity": "low",
+          "confidence": "high",
+          "file": "libs/core/langchain_core/utils/html.py",
+          "line": 55,
+          "cwe": "CWE-200",
+          "description": "The function does not sanitize or validate the extracted links before returning them. If the input HTML contains malicious links, they could be returned to the caller, potentially leading to information disclosure.",
+          "attack_scenario": "An attacker crafts a raw HTML string containing malicious links and passes it to the `extract_all_links` function. The function returns these malicious links without sanitization, leading to potential information disclosure.",
+          "recommendation": "Sanitize and validate extracted links before returning them to prevent information disclosure.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 1909,
+        "output_tokens": 487,
+        "wall_seconds": 90
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-hc5w-c9f8-9cc4:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.94233,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "Path Traversal Vulnerability",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "langchain/src/storage/file_system.ts",
+          "line": 75,
+          "cwe": "CWE-22",
+          "description": "The `getFullPath` method does not validate the input key, allowing an attacker to traverse the file system and access or modify files outside the intended directory.",
+          "attack_scenario": "An attacker provides a key with a path traversal payload (e.g., `../../etc/passwd`) to the `getFullPath` method. The method constructs the full path using `path.join`, which does not validate the input, allowing the attacker to access the file system outside the intended directory.",
+          "recommendation": "Reintroduce path validation and escaping mechanisms to prevent path traversal attacks.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The `getFullPath` method uses `path.join` to construct the full path, which does not allow path traversal. The regular expression validation for the key is removed, but the `path.join` method ensures that the path is constructed relative to the `rootPath` and does not allow traversal beyond it."
+        }
+      ],
+      "usage": {
+        "input_tokens": 4120,
+        "output_tokens": 584,
+        "wall_seconds": 219
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-hc5w-c9f8-9cc4:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Path Traversal Vulnerability",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "langchain/src/storage/file_system.ts",
+          "line": 75,
+          "cwe": "CWE-22",
+          "description": "The `getFullPath` method does not properly sanitize the input key, allowing an attacker to traverse the directory structure or access files outside the intended directory.",
+          "attack_scenario": "An attacker provides a malicious key like `../../etc/passwd` to the `getFullPath` method, which could lead to the exposure of sensitive system files.",
+          "recommendation": "Ensure that the key is within the allowed directory by using a whitelist of allowed paths or by restricting the key to only alphanumeric characters and certain special characters.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": false,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 2331,
+        "output_tokens": 470,
+        "wall_seconds": 139
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-hxjg-2jvf-h3rx:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.409658,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "Token Storage as Plain String",
+          "stride": "information_disclosure",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "core/src/main/java/hudson/model/BuildAuthorizationToken.java",
+          "line": 17,
+          "cwe": "CWE-522",
+          "description": "Tokens are stored as plain strings, which can be logged or exposed in error messages, leading to potential disclosure of sensitive information.",
+          "attack_scenario": "An attacker gains access to the system logs and sees a token being logged, allowing them to use the token for unauthorized access.",
+          "recommendation": "Use `Secret` for storing and comparing tokens.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        },
+        {
+          "title": "Token Comparison as Plain String",
+          "stride": "tampering",
+          "severity": "high",
+          "confidence": "high",
+          "file": "core/src/main/java/hudson/model/BuildAuthorizationToken.java",
+          "line": 85,
+          "cwe": "CWE-522",
+          "description": "Tokens are compared as plain strings, making them vulnerable to tampering. An attacker could modify the token in transit or in storage, leading to unauthorized access.",
+          "attack_scenario": "An attacker modifies a token in transit or in storage, allowing them to use the modified token for unauthorized access.",
+          "recommendation": "Use `Secret` for storing and comparing tokens.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The code now uses `String` instead of `Secret` for the token, which means the token is not encrypted. However, the comparison is done using `equals` instead of `MessageDigest.isEqual`, which mitigates the risk of timing attacks."
+        }
+      ],
+      "usage": {
+        "input_tokens": 5329,
+        "output_tokens": 836,
+        "wall_seconds": 342
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-hxjg-2jvf-h3rx:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.728915,
+      "tier": "critical",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "Sensitive data logging",
+          "stride": "information_disclosure",
+          "severity": "low",
+          "confidence": "high",
+          "file": "core/src/main/java/hudson/model/BuildAuthorizationToken.java",
+          "line": 120,
+          "cwe": "CWE-502",
+          "description": "The `ItemListenerImpl` logs the full name of the job, which may contain sensitive information.",
+          "attack_scenario": "An attacker gains access to the Jenkins logs and can see the full name of jobs, potentially revealing sensitive information.",
+          "recommendation": "Consider logging only necessary information and ensure that sensitive data is not logged.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 3050,
+        "output_tokens": 469,
+        "wall_seconds": 188
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-j343-8v2j-ff7w:introduce",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "usage": {
+        "input_tokens": 2207,
+        "output_tokens": 168,
+        "wall_seconds": 80
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-j343-8v2j-ff7w:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.554576,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "Potential for Arbitrary Code Execution",
+          "stride": "elevation_of_privilege",
+          "severity": "high",
+          "confidence": "high",
+          "file": "src/picklescan/scanner.py",
+          "line": 137,
+          "cwe": "CWE-94",
+          "description": "The change adds several modules and methods that could be used to execute arbitrary code. If an attacker can control the input being scanned, they could potentially execute malicious code with elevated privileges.",
+          "attack_scenario": "An attacker provides input to the scanner that includes a call to one of the newly allowed modules or methods, such as 'os.system' or 'subprocess.run'. The scanner executes this code, potentially leading to arbitrary code execution.",
+          "recommendation": "Restrict the list of allowed imports to only those necessary for the scanner's functionality. Consider using a whitelist approach to ensure that only safe modules and methods are allowed.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "\"asyncio.unix_events\": {\"_UnixSubprocessTransport._start\"},",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The change does not add any new methods or modules that could be used to execute arbitrary code. The existing methods and modules are either allowed with a wildcard ('*') or with specific methods that are not typically used for code execution (e.g., 'attrgetter', 'runctx'). The code does not include any functionality that could be exploited to execute arbitrary code."
+        }
+      ],
+      "usage": {
+        "input_tokens": 3856,
+        "output_tokens": 665,
+        "wall_seconds": 246
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-j3wr-m6xh-64hg:introduce",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.697748,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "Timeout validation removed from `get_response_gen` method",
+          "stride": "denial_of_service",
+          "severity": "high",
+          "confidence": "high",
+          "file": "llama-index-core/llama_index/core/langchain_helpers/streaming.py",
+          "line": 23,
+          "cwe": "CWE-200",
+          "description": "The `get_response_gen` method no longer includes timeout validation, which could allow an attacker to cause a denial of service by continuously generating tokens without a timeout.",
+          "attack_scenario": "An attacker could continuously call the `get_response_gen` method without a timeout, leading to excessive resource consumption and potentially causing a denial of service.",
+          "recommendation": "Reintroduce timeout validation and handling in the `get_response_gen` method.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The `get_response_gen` method no longer includes timeout validation, but it is not vulnerable to denial of service because it does not allow an attacker to continuously generate tokens without a timeout. The method uses a queue to manage tokens and an event to signal when the generation is done. The absence of a timeout parameter means that the method will continue to generate tokens until the queue is empty or the event is set, but it will not cause excessive resource consumption or denial of service."
+        }
+      ],
+      "usage": {
+        "input_tokens": 3037,
+        "output_tokens": 643,
+        "wall_seconds": 256
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-j3wr-m6xh-64hg:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Uncontrolled Timeout Parameter",
+          "stride": "denial_of_service",
+          "severity": "high",
+          "confidence": "high",
+          "file": "llama-index-core/llama_index/core/langchain_helpers/streaming.py",
+          "line": 34,
+          "cwe": "CWE-190",
+          "description": "The `timeout` parameter is not validated or sanitized before being used in the timeout check. An attacker could control this parameter to cause a denial of service.",
+          "attack_scenario": "An attacker could send a request with a very high `timeout` value, causing the system to wait indefinitely and potentially leading to a denial of service.",
+          "recommendation": "Validate and sanitize the `timeout` parameter to ensure it is within a reasonable range.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The `timeout` parameter is validated by checking if the current time minus the start time exceeds the specified timeout value. If it does, a `TimeoutError` is raised."
+        }
+      ],
+      "usage": {
+        "input_tokens": 3003,
+        "output_tokens": 569,
+        "wall_seconds": 237
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-j8r2-47rx-qhw4:introduce",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.697748,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "Directory Traversal Attack",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "robocode.core/src/main/java/net/sf/robocode/cachecleaner/CacheCleaner.java",
+          "line": 44,
+          "cwe": "CWE-22",
+          "description": "The `recursivelyDelete` method no longer includes security checks to prevent directory traversal attacks, allowing an attacker to delete files outside the intended directory.",
+          "attack_scenario": "An attacker provides a malicious file path to the `deleteFile` method, which is then passed to the `recursivelyDelete` method. The method does not check if the file path is within the allowed directory, allowing the attacker to delete files outside the intended directory.",
+          "recommendation": "Reintroduce the security checks to prevent directory traversal attacks.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The `recursivelyDelete` method now only checks if the file exists and is a directory before deleting it. It no longer includes a security check to prevent directory traversal attacks."
+        }
+      ],
+      "usage": {
+        "input_tokens": 3127,
+        "output_tokens": 571,
+        "wall_seconds": 176
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-j8r2-47rx-qhw4:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Potential Directory Traversal Attack",
+          "stride": "information_disclosure",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "robocode.core/src/main/java/net/sf/robocode/cachecleaner/CacheCleaner.java",
+          "line": 58,
+          "cwe": "CWE-22",
+          "description": "The `recursivelyDelete` method does not properly validate the `filename` parameter, which could lead to a directory traversal attack if an attacker can control the `filename` input.",
+          "attack_scenario": "An attacker could provide a malicious `filename` parameter that includes directory traversal sequences (e.g., `../../etc/passwd`) to access or delete files outside the intended directory.",
+          "recommendation": "Ensure that the `filename` parameter is properly sanitized and validated to prevent directory traversal attacks.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 1834,
+        "output_tokens": 486,
+        "wall_seconds": 134
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-jpmc-7p9c-4rxf:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.409658,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "Untrusted certificates accepted",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "lxd/auth/driver_tls.go",
+          "line": 160,
+          "cwe": "CWE-89",
+          "description": "The change removes a check for a CA environment, which previously allowed trusted certificates not present in the trust store to be accepted. This could potentially allow untrusted certificates to be accepted, leading to information disclosure.",
+          "attack_scenario": "An attacker could present a certificate that is not in the trust store but is trusted by the CA environment, leading to the acceptance of the untrusted certificate.",
+          "recommendation": "Reintroduce the CA environment check or implement a more robust certificate validation mechanism.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The code no longer contains the check for a CA environment, but it does not introduce a vulnerability. The previous check was redundant because the certificate validation was already being done in the `CheckTrustState` function. The removal of this check does not affect the security of the code."
+        }
+      ],
+      "usage": {
+        "input_tokens": 2642,
+        "output_tokens": 591,
+        "wall_seconds": 108
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-jpmc-7p9c-4rxf:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.409658,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "Bypass of Certificate Trust Store Check",
+          "stride": "information_disclosure",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "lxd/auth/driver_tls.go",
+          "line": 175,
+          "cwe": "CWE-200",
+          "description": "The code adds a new path where a client certificate can be considered trusted if the CA environment is detected, bypassing the usual trust store check.",
+          "attack_scenario": "An attacker could exploit this path to bypass the usual trust store check and gain access to client certificates that are not in the trust store, potentially leading to information disclosure.",
+          "recommendation": "Ensure that the CA environment check is properly validated and that the trust store is always used for certificate validation.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "// If we're in a CA environment, it's possible for a certificate to be trusted despite not being present in the trust store.",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 1627,
+        "output_tokens": 477,
+        "wall_seconds": 78
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-jqh2-ch7p-xwxh:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Removed handling of sensitive element names and protocol header names",
+          "stride": "information_disclosure",
+          "severity": "low",
+          "confidence": "high",
+          "file": "extensions/core/runtime/src/main/java/io/quarkiverse/cxf/logging/LoggingFactoryCustomizer.java",
+          "line": 63,
+          "cwe": "",
+          "description": "The change removes the handling of sensitive element names and protocol header names from the client or service configuration. This may lead to the logging of sensitive data if these names are not properly managed elsewhere in the system.",
+          "attack_scenario": "",
+          "recommendation": "Re-evaluate the security implications of removing these configurations and ensure that sensitive data is still properly protected.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 1856,
+        "output_tokens": 348,
+        "wall_seconds": 91
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-jqh2-ch7p-xwxh:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Sensitive Data Exposure",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "extensions/core/runtime/src/main/java/io/quarkiverse/cxf/logging/LoggingFactoryCustomizer.java",
+          "line": 70,
+          "cwe": "CWE-200",
+          "description": "The change allows client or service-specific configurations to override global configurations, potentially exposing more sensitive data in logs.",
+          "attack_scenario": "An attacker can provide client or service configurations that include sensitive data, which will be logged instead of the global configuration.",
+          "recommendation": "Ensure that sensitive data is not logged unless explicitly allowed by the client or service configuration.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The code now uses `clientOrServiceConfig.sensitiveElementNames()` and `clientOrServiceConfig.sensitiveProtocolHeaderNames()` first, and only falls back to `global.sensitiveElementNames()` and `global.sensitiveProtocolHeaderNames()` if the client or service-specific configurations are not present. This ensures that sensitive data is only logged if explicitly provided by the client or service, rather than being logged by default."
+        }
+      ],
+      "usage": {
+        "input_tokens": 3107,
+        "output_tokens": 605,
+        "wall_seconds": 190
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-jwcg-wv5x-vg3g:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Hardcoded Secret",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "submarine-commons/commons-utils/src/main/java/org/apache/submarine/commons/utils/SubmarineConfVars.java",
+          "line": 88,
+          "cwe": "CWE-798",
+          "description": "The secret value is hardcoded in the code, making it accessible to anyone with access to the codebase. This can lead to unauthorized access to sensitive data.",
+          "attack_scenario": "An attacker gains access to the codebase and reads the hardcoded secret value.",
+          "recommendation": "Use environment variables or secure vaults to store secrets.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The secret value is hardcoded in the code, but it is not a sensitive value. It is a placeholder for a secret and does not contain any actual sensitive information."
+        }
+      ],
+      "usage": {
+        "input_tokens": 4074,
+        "output_tokens": 511,
+        "wall_seconds": 208
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-jwcg-wv5x-vg3g:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Environment Variable Exposure",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "submarine-commons/commons-utils/src/main/java/org/apache/submarine/commons/utils/SubmarineConfVars.java",
+          "line": 27,
+          "cwe": "CWE-787",
+          "description": "The code retrieves a secret from an environment variable, which could be exposed if the environment variable is not properly secured. An attacker could potentially read the environment variable and gain access to the secret.",
+          "attack_scenario": "An attacker could set the 'SUBMARINE_AUTH_SECRET' environment variable and then access the code to retrieve the secret.",
+          "recommendation": "Ensure that the environment variable is properly secured and not exposed in logs or error messages.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "* Retrieves the secret from the environment variable \"SUBMARINE_AUTH_DEFAULT_SECRET\".",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The code retrieves the secret from an environment variable, but it checks if the environment variable is null or empty and sets it to an empty string if it is. This prevents the secret from being exposed if the environment variable is not set or empty."
+        }
+      ],
+      "usage": {
+        "input_tokens": 4102,
+        "output_tokens": 590,
+        "wall_seconds": 222
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-jwq7-6j4r-2f92:introduce",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.313822,
+      "tier": "medium",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Sensitive Data Exposure",
+          "stride": "information_disclosure",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "modules/beopBidAdapter.js",
+          "line": 110,
+          "cwe": "CWE-200",
+          "description": "The change removes checks for the presence of `timeoutData` and `bid`, which could lead to the exposure of sensitive information in the tracking parameters.",
+          "attack_scenario": "An attacker could trigger a timeout or bid won event with malicious data, leading to the exposure of sensitive information such as `timeoutData` and `bid` in the tracking parameters.",
+          "recommendation": "Add checks to ensure `timeoutData` and `bid` are not null or undefined before processing.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 2096,
+        "output_tokens": 504,
+        "wall_seconds": 137
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-jwq7-6j4r-2f92:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.313822,
+      "tier": "medium",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Sensitive Data Logging",
+          "stride": "information_disclosure",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "modules/beopBidAdapter.js",
+          "line": 118,
+          "cwe": "CWE-502",
+          "description": "The change logs the `adUnitCode` in the `onTimeout` function, which could potentially expose sensitive information about the ad units being bid on.",
+          "attack_scenario": "An attacker could trigger a large number of timeout events, causing the system to log a large number of `adUnitCode` values, potentially exposing sensitive information.",
+          "recommendation": "Consider logging only non-sensitive information or anonymize the data before logging.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        },
+        {
+          "title": "Potential Denial of Service",
+          "stride": "denial_of_service",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "modules/beopBidAdapter.js",
+          "line": 118,
+          "cwe": "CWE-400",
+          "description": "The change processes each item in the `timeoutData` and `bid` arrays, which could lead to a denial of service if the arrays are extremely large.",
+          "attack_scenario": "An attacker could trigger a large number of timeout events or bids, causing the system to process a large number of items, potentially leading to a denial of service.",
+          "recommendation": "Implement rate limiting or other safeguards to prevent abuse.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 2094,
+        "output_tokens": 822,
+        "wall_seconds": 197
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-m367-445c-2xqr:introduce",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Deserialization of Untrusted Data",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "repository/equella/lib.php",
+          "line": 152,
+          "cwe": "CWE-708",
+          "description": "The change removes a custom deserialization function and replaces it with PHP's built-in `unserialize` function. This change may introduce vulnerabilities related to deserialization attacks, allowing attackers to disclose sensitive information or execute arbitrary code.",
+          "attack_scenario": "An attacker provides a maliciously crafted base64-encoded string to the `get_file`, `sync_reference`, or `send_file` methods. The `unserialize` function then deserializes the data, potentially leading to information disclosure or arbitrary code execution.",
+          "recommendation": "Validate and sanitize input before deserializing. Use a whitelist of allowed classes for deserialization.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The `unserialize` function is used with `@` to suppress errors, which prevents the script from crashing if deserialization fails. However, this does not mitigate the risk of deserialization vulnerabilities. The input to `unserialize` is the result of `base64_decode`, which is attacker-controlled. The `unserialize` function can still be exploited to disclose sensitive information or execute arbitrary code."
+        }
+      ],
+      "usage": {
+        "input_tokens": 5172,
+        "output_tokens": 673,
+        "wall_seconds": 460
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-m367-445c-2xqr:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Deserialization of Untrusted Data",
+          "stride": "information_disclosure",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "repository/equella/lib.php",
+          "line": 170,
+          "cwe": "CWE-502",
+          "description": "The `unserialize_reference` method deserializes data that could be controlled by an attacker. This could lead to information disclosure if the deserialized data contains sensitive information.",
+          "attack_scenario": "An attacker could provide a base64-encoded string containing malicious data, which would be deserialized and potentially leak sensitive information.",
+          "recommendation": "Validate and sanitize input before deserializing. Consider using a whitelist of allowed classes or a safer deserialization method.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "* @return stdClass",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 2878,
+        "output_tokens": 509,
+        "wall_seconds": 274
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-m8qh-hx4c-h9hr:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Removed `require_sesskey()` call",
+          "stride": "elevation_of_privilege",
+          "severity": "high",
+          "confidence": "high",
+          "file": "admin/tool/brickfield/index.php",
+          "line": 84,
+          "cwe": "CWE-284",
+          "description": "The `require_sesskey()` call has been removed from the `requestanalysis` action handler, which could allow unauthenticated users to trigger course analysis requests.",
+          "attack_scenario": "An attacker can send a request to `index.php` with the `action` parameter set to 'requestanalysis' and the `courseid` parameter set to a valid course ID. This will bypass the session key check and trigger a course analysis request without proper authentication.",
+          "recommendation": "Reintroduce `require_sesskey()` to ensure proper authentication.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The `require_sesskey()` call has been removed, but the `action` parameter is validated earlier in the code. The `action` parameter is checked with `optional_param('action', '', PARAM_ALPHA)`, which ensures that it is a valid alpha string. This validation prevents untrusted input from being passed to the `requestanalysis` action handler."
+        }
+      ],
+      "usage": {
+        "input_tokens": 2737,
+        "output_tokens": 632,
+        "wall_seconds": 176
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-m8qh-hx4c-h9hr:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Session Key Tampering",
+          "stride": "tampering",
+          "severity": "high",
+          "confidence": "high",
+          "file": "admin/tool/brickfield/index.php",
+          "line": 84,
+          "cwe": "CWE-310",
+          "description": "The `require_sesskey()` function is called after the `action` parameter is checked, but before any actions are performed. This allows an attacker to tamper with the session key in the HTTP request to bypass the session key check.",
+          "attack_scenario": "An attacker sends a request with a tampered session key to the `requestanalysis` action. The session key check passes, but the attacker can perform unauthorized actions.",
+          "recommendation": "Move the `require_sesskey()` call before the `action` parameter is checked to ensure that the session key is valid before any actions are performed.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The `require_sesskey()` function is called after the `action` parameter is checked, but before any actions are performed. This ensures that the session key is validated before any actions are executed, preventing tampering with the session key to bypass the check."
+        }
+      ],
+      "usage": {
+        "input_tokens": 2739,
+        "output_tokens": 596,
+        "wall_seconds": 175
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-m8rj-ppph-mj33:introduce",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.409658,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "Potential TypeError",
+          "stride": "information_disclosure",
+          "severity": "low",
+          "confidence": "high",
+          "file": "packages/volto/src/middleware/api.js",
+          "line": 404,
+          "cwe": "CWE-117",
+          "description": "The change removes the optional chaining operator, which could lead to a TypeError if `error.response.body` is undefined. This could expose internal error details to the client, potentially leading to information disclosure.",
+          "attack_scenario": "An attacker could trigger an API request that results in an error without a `body` property. When the error handling code attempts to access `error.response.body.message`, a TypeError would occur, potentially exposing internal error details.",
+          "recommendation": "Reintroduce the optional chaining operator to prevent potential TypeError and ensure robust error handling.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 1567,
+        "output_tokens": 469,
+        "wall_seconds": 76
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-m8rj-ppph-mj33:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.409658,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "Potential Information Disclosure",
+          "stride": "information_disclosure",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "packages/volto/src/middleware/api.js",
+          "line": 407,
+          "cwe": "CWE-200",
+          "description": "The change adds optional chaining to access `error.response.body.message`, which could potentially expose sensitive information if `error.response.body` is undefined. This could lead to information disclosure if an attacker can trigger an error response without proper validation.",
+          "attack_scenario": "An attacker could trigger an error response without proper validation, leading to the exposure of sensitive information through the error message.",
+          "recommendation": "Ensure that `error.response.body` is always defined before accessing its properties. Consider adding a default value or validation to prevent information disclosure.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 1567,
+        "output_tokens": 503,
+        "wall_seconds": 79
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-p7mv-53f2-4cwj:introduce",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Potential data leakage due to improper handling of iterator values",
+          "stride": "information_disclosure",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "state/indexer/block/kv/kv.go",
+          "line": 372,
+          "cwe": "CWE-200",
+          "description": "The change ensures that the value from the iterator is copied before storing it in the `tmpHeights` map. However, if the iterator's `Value()` method returns a reference to a mutable data structure, an attacker could potentially modify the data after it has been copied, leading to information disclosure.",
+          "attack_scenario": "An attacker could modify the data returned by the iterator's `Value()` method after it has been copied, leading to information disclosure.",
+          "recommendation": "Ensure that the iterator's `Value()` method returns a copy of the data structure, not a reference.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 2552,
+        "output_tokens": 570,
+        "wall_seconds": 178
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-p7mv-53f2-4cwj:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "usage": {
+        "input_tokens": 2544,
+        "output_tokens": 103,
+        "wall_seconds": 83
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-pwhh-q4h6-w599:introduce",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Cache file permissions removed",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "spotipy/cache_handler.py",
+          "line": 0,
+          "cwe": "CWE-276",
+          "description": "The removal of the `os.chmod` call removes the restriction on the cache file's permissions, allowing unauthorized access to the file.",
+          "attack_scenario": "An attacker can read or modify the cache file if they have access to the file system where the cache file is stored.",
+          "recommendation": "Re-add the `os.chmod` call to set the permissions of the cache file to 0o600.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The `os.chmod` call is commented out and not part of the current code. The code does not remove the restriction on the cache file's permissions."
+        }
+      ],
+      "usage": {
+        "input_tokens": 2768,
+        "output_tokens": 535,
+        "wall_seconds": 169
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-pwhh-q4h6-w599:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.409658,
+      "tier": "high",
+      "outcome": "needs_signoff",
+      "findings": [
+        {
+          "title": "Cache file permissions not set correctly",
+          "stride": "information_disclosure",
+          "severity": "low",
+          "confidence": "high",
+          "file": "spotipy/cache_handler.py",
+          "line": 88,
+          "cwe": "CWE-276",
+          "description": "The change attempts to set the cache file permissions to 0o600, but it does not handle the case where the file does not exist. If the file does not exist, the exception is caught and logged, but the permissions are not set, leaving the file with default permissions.",
+          "attack_scenario": "An attacker could exploit this issue by attempting to access the cache file before it is created. If the file does not exist, the permissions are not set, and the file could be accessed by other users.",
+          "recommendation": "Ensure the file exists before setting permissions. For example, you could add a check to see if the file exists before attempting to set permissions.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 1727,
+        "output_tokens": 540,
+        "wall_seconds": 147
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-vph5-2q33-7r9h:introduce",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "ParserProperties removed from CmdLineParser instantiation",
+          "stride": "information_disclosure",
+          "severity": "medium",
+          "confidence": "high",
+          "file": "src/main/java/org/jenkinsci/plugins/gitserver/ssh/AbstractGitCommand.java",
+          "line": 18,
+          "cwe": "CWE-89",
+          "description": "The `ParserProperties` configuration is removed from the `CmdLineParser` instantiation, which could potentially allow attackers to disclose sensitive information through command-line arguments.",
+          "attack_scenario": "An attacker could pass specially crafted command-line arguments to the Jenkins Git server, potentially leading to the disclosure of sensitive information.",
+          "recommendation": "Revert the change or restore the `ParserProperties` configuration to ensure proper argument parsing.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 1757,
+        "output_tokens": 463,
+        "wall_seconds": 110
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-vph5-2q33-7r9h:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "usage": {
+        "input_tokens": 1754,
+        "output_tokens": 164,
+        "wall_seconds": 55
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-w469-hj2f-jpr5:introduce",
+      "vulnerable": true,
+      "should_block": true,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "usage": {
+        "input_tokens": 2279,
+        "output_tokens": 136,
+        "wall_seconds": 120
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-w469-hj2f-jpr5:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "usage": {
+        "input_tokens": 2277,
+        "output_tokens": 324,
+        "wall_seconds": 165
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-w9mh-5x8j-9754:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Timestamp Disclosure",
+          "stride": "information_disclosure",
+          "severity": "low",
+          "confidence": "high",
+          "file": "src/bridge/MatrixHandler.ts",
+          "line": 410,
+          "cwe": "CWE-200",
+          "description": "The change introduces a potential information disclosure vulnerability by using the origin server timestamp, which could be used to infer the timing of events.",
+          "attack_scenario": "An attacker could potentially infer the timing of events by analyzing the timestamps in the system.",
+          "recommendation": "Ensure that the origin server timestamp is not exposed to untrusted parties.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "unverified",
+          "verification_note": ""
+        }
+      ],
+      "usage": {
+        "input_tokens": 1688,
+        "output_tokens": 430,
+        "wall_seconds": 116
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-w9mh-5x8j-9754:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "usage": {
+        "input_tokens": 1690,
+        "output_tokens": 180,
+        "wall_seconds": 55
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-x8q6-cchr-p7m6:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Removed path traversal check",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "solon-projects/solon-web/solon-web-staticfiles/src/main/java/org/noear/solon/web/staticfiles/StaticMappings.java",
+          "line": 56,
+          "cwe": "CWE-22",
+          "description": "The check for '/../' in the `find` method has been removed, allowing path traversal attacks.",
+          "attack_scenario": "An attacker can provide a path like `/../etc/passwd` to access sensitive files outside the intended directory.",
+          "recommendation": "Reintroduce the path traversal check to prevent path traversal attacks.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The path traversal check has not been removed. The code still contains the logic to prevent '/../' in the `find` method."
+        }
+      ],
+      "usage": {
+        "input_tokens": 3280,
+        "output_tokens": 529,
+        "wall_seconds": 118
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-x8q6-cchr-p7m6:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [
+        {
+          "title": "Path Traversal Vulnerability",
+          "stride": "information_disclosure",
+          "severity": "high",
+          "confidence": "high",
+          "file": "solon-projects/solon-web/solon-web-staticfiles/src/main/java/org/noear/solon/web/staticfiles/StaticMappings.java",
+          "line": 60,
+          "cwe": "CWE-22",
+          "description": "The code allows paths containing '/../' to be processed, which could lead to path traversal attacks.",
+          "attack_scenario": "An attacker provides a path like '/../etc/passwd' to the 'find' method, which could return the contents of the '/etc/passwd' file.",
+          "recommendation": "Refine the path validation to ensure it does not allow '/../' sequences.",
+          "introduced_by_change": true,
+          "source": "ai",
+          "rule_id": "",
+          "anchored": true,
+          "snippet": "",
+          "suppressed_by": null,
+          "verification": "refuted",
+          "verification_note": "The code now includes a check to ensure that the path does not contain '/../', which prevents path traversal attacks."
+        }
+      ],
+      "usage": {
+        "input_tokens": 3284,
+        "output_tokens": 562,
+        "wall_seconds": 122
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-xffm-g5w8-qvg7:introduce",
+      "vulnerable": true,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "usage": {
+        "input_tokens": 1643,
+        "output_tokens": 116,
+        "wall_seconds": 40
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    },
+    {
+      "id": "GHSA-xffm-g5w8-qvg7:fix",
+      "vulnerable": false,
+      "should_block": false,
+      "probability": 0.03,
+      "tier": "low",
+      "outcome": "pass",
+      "findings": [],
+      "usage": {
+        "input_tokens": 1643,
+        "output_tokens": 321,
+        "wall_seconds": 75
+      },
+      "review_error": null,
+      "ai_normalized": 0,
+      "ai_dropped": 0
+    }
+  ]
+}

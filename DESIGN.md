@@ -243,14 +243,36 @@ All sets with detector v2:
    are the same phenomenon: features fit to what they were designed on. The real holdout cannot
    be reused for the next iteration; v3 needs a new split (e.g. 2026 advisories).
 
-**Not yet measured:** the AI reviewers (Claude, or the local model through `eval-local`, which now
-offers `real-holdout`). Those runs produce the numbers that matter most: finding precision and
-recall after verification, and whether the AI recovers direction where triage cannot.
+### Local AI reviewer (`qwen2.5-coder:7b`, advisory) on the real-world corpus
+
+Run on GitHub's free CPU runners (`eval-local`; reports in `evals/results/local-real-*`). The
+first attempt was invalid: a bug in `strict_json_schema` removed every field named `title` from
+the schema sent to models, so constrained decoding could never produce a valid finding (fixed,
+with a regression test; it would have broken Claude's structured outputs the same way). After
+the fix, 0 of 200 reviews failed and no output needed repair.
+
+| Real holdout v2 (86 cases, scored once) | Result |
+|---|---|
+| Finding recall, lenient (right file and line) | 0.12 [0.05, 0.24] (5/43) |
+| Finding recall, strict (also right CWE family) | 0.00 [0.00, 0.08] (0/43) |
+| Finding precision, lenient | 0.18 [0.08, 0.36] (5/28) |
+| Changes with ≥ 1 AI finding: vulnerable side / its fix | 33/43 vs 29/43 |
+| Its own verifier refuted | 34 of 37 high-severity findings |
+| Effect on the gate (escalation recall) | 0.37, identical to triage alone |
+| Cost | free; 2.6 min per change on a 4-core CPU runner |
+
+Dev split (114 cases) agrees: lenient recall 0.16 [0.09, 0.27], strict 0.02.
+
+**Conclusion.** A 7B model on a CPU runner is not a useful security reviewer for real-world
+changes: it flags fixes nearly as often as the bugs they fix, rarely locates the bug, and its
+high-severity findings are almost all refuted by its own second pass, so it adds latency and
+PR-comment noise without changing a single gate decision. It is kept as an advisory option and
+as a measured baseline. **Not yet measured:** Claude (`make eval-ai`), the reviewer this design
+assumes; whether it recovers direction where triage and the 7B model cannot is the open question.
 
 ## 6. Limitations and next steps
-1. **Measure the AI reviewers on the real holdout**: Claude (`make eval-ai`) when credits allow, and
-   the free local model now (`eval-local`, corpus `real-holdout`). Report verifier impact as an
-   ablation (`verify: false` vs `true`): false positives removed against true positives lost.
+1. **Measure Claude on the real holdout** (`make eval-ai`) when credits allow, with the verifier
+   ablation (`verify: false` vs `true`). The local 7B baseline is measured (§5).
 2. **Holdout v3** from advisories published after this freeze (2026), since holdout v2 is now spent.
 3. **Multi-file vulnerabilities.** The real corpus keeps only single-file fixes; real
    vulnerabilities often span files. Extending it needs per-file expected findings.

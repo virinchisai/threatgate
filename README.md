@@ -74,9 +74,11 @@ make calibrate                                  # refit the risk model on evals/
 | `offline` | none | free | n/a |
 
 Local mode installs a pinned, checksum-verified Ollama, caches the model weights between runs, and
-pins the exact weights in every report (`model@digest`). A small CPU model is slower and weaker
-than Claude, which is why its findings escalate rather than block. Measure it before relying on
-it: **Actions → eval-local → Run workflow** scores it on the labelled sets in parallel free jobs.
+pins the exact weights in every report (`model@digest`). **Measured on 86 unseen real-world
+changes, the default 7B model is not a useful reviewer**: it locates 12% of real bugs, flags
+fixes nearly as often as the bugs themselves, and changed no gate decision (DESIGN.md §5).
+Prefer `offline` plus GitHub's free CodeQL until Claude is available. To evaluate another
+model: **Actions → eval-local → Run workflow**.
 
 **Offline mode (no API credits needed):** set the repository variable `THREATGATE_MODE=offline`
 (Settings → Secrets and variables → Actions → Variables). The gate then runs rule checks and risk
