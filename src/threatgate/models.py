@@ -136,11 +136,18 @@ def strict_json_schema(model: type[BaseModel]) -> dict[str, Any]:
     defs = raw.pop("$defs", {})
 
     def walk(node: Any) -> Any:
+        """Walk a *schema* node. Annotation keywords (``title``, ``default``) are dropped here, but
+        ``properties`` is a mapping from field names to schemas: its keys are data, never keywords,
+        so a field that happens to be called ``title`` must survive."""
         if isinstance(node, dict):
             if "$ref" in node:
                 name = node["$ref"].split("/")[-1]
                 return walk(copy.deepcopy(defs[name]))
-            out = {k: walk(v) for k, v in node.items() if k not in ("title", "default")}
+            out: dict[str, Any] = {}
+            for k, v in node.items():
+                if k in ("title", "default"):
+                    continue
+                out[k] = {name: walk(sub) for name, sub in v.items()} if k == "properties" else walk(v)
             if out.get("type") == "object" and "properties" in out:
                 out["additionalProperties"] = False
                 out["required"] = list(out["properties"].keys())

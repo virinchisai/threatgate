@@ -70,3 +70,40 @@ def test_dropped_items_escalate_to_signoff():
     assert r.review.dropped_items == 1 and r.decision.outcome == "needs_signoff"
     assert any("malformed AI output" in x for x in r.decision.reasons)
     assert any("Model output repaired" in n for n in r.review.notes)
+
+
+@pytest.mark.parametrize("model_name", ["ReviewOutput", "VerifyOutput"])
+def test_schema_sent_to_models_contains_every_field(model_name):
+    """Regression: strict_json_schema once stripped a *field* named 'title' (mistaking it for the
+    JSON-Schema annotation keyword), so every model was told findings have no title, and every
+    finding then failed validation. Walk the schema alongside the pydantic models."""
+    from pydantic import BaseModel
+
+    from threatgate import models
+    from threatgate.models import strict_json_schema
+
+    def check(schema, model):
+        assert set(schema["properties"]) == set(model.model_fields), model.__name__
+        assert set(schema["required"]) == set(model.model_fields), model.__name__
+        for name, field in model.model_fields.items():
+            sub, ann = schema["properties"][name], field.annotation
+            if isinstance(ann, type) and issubclass(ann, BaseModel):
+                check(sub, ann)
+            elif getattr(ann, "__args__", None) and isinstance(ann.__args__[0], type) \
+                    and issubclass(ann.__args__[0], BaseModel):
+                check(sub["items"], ann.__args__[0])
+
+    model = getattr(models, model_name)
+    check(strict_json_schema(model), model)
+
+
+def test_schema_valid_payloads_pass_the_pipeline_unrepaired():
+    """End to end: a payload built to the schema validates with zero repairs."""
+    import json
+
+    from threatgate.prompts import REVIEW_SCHEMA
+    finding_props = REVIEW_SCHEMA["properties"]["findings"]["items"]["properties"]
+    threat_props = REVIEW_SCHEMA["properties"]["threat_model"]["properties"]["threats"]["items"]["properties"]
+    assert "title" in finding_props and "title" in threat_props
+    out, rep = repair_review(json.loads(json.dumps(review_payload())))
+    assert rep.dropped == 0 and out.findings[0].title
