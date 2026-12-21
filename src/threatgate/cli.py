@@ -127,7 +127,11 @@ def cmd_eval(args: argparse.Namespace) -> int:
         k, n = (int(x) for x in args.shard.split("/"))
         if not 0 <= k < n:
             raise ValueError("--shard must be K/N with 0 <= K < N")
-        cases = [c for i, c in enumerate(cases) if i % n == k]
+        # Shard by group (a matched pair shares the id prefix before ':'), so both halves of a
+        # pair land in the same shard and per-shard reports stay meaningful.
+        groups = list(dict.fromkeys(c.id.split(":")[0] for c in cases))
+        mine = {g for i, g in enumerate(groups) if i % n == k}
+        cases = [c for c in cases if c.id.split(":")[0] in mine]
     if args.from_results:
         report = merge_results(cases, [Path(p) for p in args.from_results], policy,
                                risk_model=_risk_model(policy))

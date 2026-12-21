@@ -5,12 +5,11 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from pydantic import ValidationError
-
 from .context import Snippet
 from .diff import ChangeSet, FileDiff
 from .llm import JSONRequest, LLMBackend, LLMError
-from .models import SEVERITY_RANK, Effort, Finding, ReviewOutput, ThreatModel, VerifyOutput
+from .models import SEVERITY_RANK, Effort, Finding, ReviewOutput, ThreatModel
+from .normalize import repair_review, repair_verdicts
 from .prompts import REVIEW_SCHEMA, REVIEW_SYSTEM, VERIFY_SCHEMA, VERIFY_SYSTEM, review_user, verify_user
 from .risk import Assessment
 from .signals import redact
@@ -34,6 +33,9 @@ class ReviewResult:
     cache_hits: int = 0
     calls: int = 0
     notes: list[str] = field(default_factory=list)
+    normalized_values: int = 0  # spelling repairs applied to model output (see normalize.py)
+    dropped_items: int = 0  # malformed findings/threats/verdicts that could not be repaired
+    repair_reasons: list[str] = field(default_factory=list)
 
 
 def batch_files(files: Sequence[FileDiff], max_chars: int) -> list[list[FileDiff]]:
@@ -119,9 +121,13 @@ class Reviewer:
                                rule_findings=ex.findings, snippets=snippets, title=title, part=part)
             data = self._call(JSONRequest("review", REVIEW_SYSTEM, user, REVIEW_SCHEMA, assessment.effort), result)
             try:
-                outputs.append(ReviewOutput.model_validate(data))
-            except ValidationError as e:
-                raise ReviewError(f"Review output did not match the schema: {e}") from e
+                parsed, rep = repair_review(data)
+            except ValueError as e:
+                raise ReviewError(f"Review output unusable: {e}") from e
+            outputs.append(parsed)
+            result.normalized_values += rep.normalized
+            result.dropped_items += rep.dropped
+            result.repair_reasons += rep.reasons
         merged = merge_outputs(outputs)
 
         for af in merged.findings:
@@ -135,6 +141,9 @@ class Reviewer:
             result.findings.append(f)
         result.threat_model = merged.threat_model
         result.questions = merged.questions_for_author
+        if result.normalized_values or result.dropped_items:
+            result.notes.append(f"Model output repaired: {result.normalized_values} value(s) normalized, "
+                                f"{result.dropped_items} malformed item(s) dropped.")
         if any(m != self.backend.model for m in result.served_by):
             result.notes.append(f"Served by: {', '.join(sorted(result.served_by))} (refusal fallback).")
         return result
@@ -161,13 +170,16 @@ class Reviewer:
             user = verify_user(group, batch, snippets)
             try:
                 data = self._call(JSONRequest("verify", VERIFY_SYSTEM, user, VERIFY_SCHEMA, effort), result)
-                out = VerifyOutput.model_validate(data)
-            except (ReviewError, ValidationError) as e:
+                verdicts, rep = repair_verdicts(data)
+                result.normalized_values += rep.normalized
+                result.dropped_items += rep.dropped
+                result.repair_reasons += rep.reasons
+            except (ReviewError, ValueError) as e:
                 result.notes.append(f"Verification did not complete ({e}); unverified findings are treated "
                                     "as blocking.")
                 continue
             by_id = dict(batch)
-            for v in out.verdicts:
+            for v in verdicts:
                 f = by_id.get(v.finding_id)
                 if f is None:
                     continue

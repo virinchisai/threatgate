@@ -218,3 +218,22 @@ def test_policy_rejects_bad_provider_and_role(tmp_path):
             Policy.load(cfg)
     assert Policy(provider="ollama").active_model == "qwen2.5-coder:7b"
 
+
+
+def test_shards_keep_matched_pairs_together(tmp_path, monkeypatch):
+    from threatgate import cli
+    from threatgate.evaluation import Case, CaseFile
+    cases = []
+    for i in range(6):
+        f = (CaseFile("a.py", "x = 1\n", "x = 2\n"),)
+        cases += [Case(f"GHSA-{i}:introduce", False, False, f, ()), Case(f"GHSA-{i}:fix", False, False, f, ())]
+    monkeypatch.setattr(cli, "load_corpus", lambda *a, **k: cases)
+    seen = {}
+    for k in range(4):
+        out = tmp_path / f"s{k}.json"
+        cli.main(["eval", "--corpus", "x", "--shard", f"{k}/4", "--no-loocv", "--json-out", str(out),
+                  "--out", str(tmp_path / "x.md")])
+        ids = [c["id"] for c in json.loads(out.read_text())["per_case"]]
+        for i in ids:
+            seen.setdefault(i.split(":")[0], set()).add(k)
+    assert len(seen) == 6 and all(len(s) == 1 for s in seen.values())

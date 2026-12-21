@@ -57,7 +57,11 @@ def run(changes: ChangeSet, policy: Policy, backend: LLMBackend | None, *,
             review_error = f"{type(e).__name__}: {e}"
 
     findings = list(assessment.extraction.findings) + (review.findings if review else [])
-    decision = decide(findings, assessment.tier, assessment.signoff_reasons, policy,
+    signoff = list(assessment.signoff_reasons)
+    if review and review.dropped_items:
+        # Dropped items are evidence we could not read: a human looks, rather than a silent pass.
+        signoff.append(f"{review.dropped_items} malformed AI output item(s) were dropped")
+    decision = decide(findings, assessment.tier, signoff, policy,
                       review_error=review_error, today=today)
     return PipelineResult(assessment, review, review_error, findings, decision, snippets,
                           offline=backend is None)
