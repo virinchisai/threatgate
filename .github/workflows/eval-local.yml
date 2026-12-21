@@ -104,6 +104,10 @@ jobs:
           threatgate eval "${corpus_args[@]}" --from-results shard-*.json \
             --out "local-$CORPUS.md" --json-out "local-$CORPUS.json"
           cat "local-$CORPUS.md" >> "$GITHUB_STEP_SUMMARY"
+          # Also print to the job log (readable via the jobs/logs API, unlike artifact storage),
+          # between markers, so results can be extracted and committed to evals/results/.
+          echo "=====BEGIN-REPORT-MD====="; cat "local-$CORPUS.md"; echo "=====END-REPORT-MD====="
+          echo "=====BEGIN-REPORT-JSON====="; python3 -c "import json,sys; print(json.dumps(json.load(open(sys.argv[1]))))" "local-$CORPUS.json"; echo "=====END-REPORT-JSON====="
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: local-model-eval-${{ inputs.corpus }}
